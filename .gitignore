@@ -1,0 +1,8 @@
+# Real financial data — never publish these
+patrimonio-backup-*.json
+
+# OS / editor junk
+.DS_Store
+
+# local dev-only config
+.claude/

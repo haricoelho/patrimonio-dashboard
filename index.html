@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Net Worth Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F1720">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Net Worth">
+<style>
+  @font-face{font-family:'Fraunces';font-style:normal;font-weight:400 600;font-display:swap;src:url('vendor/fonts/fraunces-latin.woff2') format('woff2');}
+  @font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url('vendor/fonts/ibmplexsans-latin.woff2') format('woff2');}
+  @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url('vendor/fonts/ibmplexmono-400-latin.woff2') format('woff2');}
+  @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url('vendor/fonts/ibmplexmono-500-latin.woff2') format('woff2');}
+  :root{
+    --ink:#0F1720; --panel:#1B2530; --panel-2:#212D3A; --hairline:#33404F;
+    --gold:#C9A227; --teal:#3FA6A0; --brl:#5FA8D3; --purple:#B08FD6;
+    --text:#EDEAE0; --text-muted:#8B93A0; --neg:#C46A5A;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--ink);color:var(--text);font-family:'IBM Plex Sans',sans-serif;padding:32px 20px 72px;}
+  .wrap{max-width:920px;margin:0 auto;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;margin:0 0 6px;}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:clamp(28px,5vw,40px);margin:0 0 4px;letter-spacing:-.01em;}
+  .hero-value{font-family:'IBM Plex Mono',monospace;font-size:clamp(30px,6vw,50px);font-weight:500;margin:12px 0 4px;}
+  .hero-sub{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--text-muted);}
+  .rates{display:flex;flex-wrap:wrap;gap:20px;margin:24px 0;padding:14px 16px;background:var(--panel);border-radius:10px;border:1px solid var(--hairline);}
+  .rate-field{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);}
+  .rate-field input{width:80px;background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:2px 4px;}
+  .rate-field input:focus{outline:none;border-bottom-color:var(--gold);}
+  section.block{margin-top:34px;}
+  .block-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;gap:10px;}
+  .block-title{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted);}
+  .block-subtotal{font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--text);white-space:nowrap;}
+  .row{display:flex;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid var(--hairline);}
+  .row:last-child{border-bottom:none;}
+  .stamp{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;width:34px;height:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:5px;transform:rotate(-3deg);}
+  .row-label{flex:1;min-width:0;}
+  .row-label .name{font-size:14.5px;}
+  .row-label .cat{font-size:11.5px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;}
+  .row-input{display:flex;align-items:center;gap:6px;font-family:'IBM Plex Mono',monospace;}
+  .row-input .cur{font-size:12px;color:var(--text-muted);width:32px;text-align:right;}
+  .row-input input{width:130px;text-align:right;background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:15px;padding:4px 2px;}
+  .row-input input:focus{outline:none;border-bottom-color:var(--gold);}
+
+  .card{background:var(--panel);border:1px solid var(--hairline);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .card-head input.title-input{flex:1;background:transparent;border:none;border-bottom:1px solid transparent;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:15.5px;font-weight:600;padding:4px 2px;min-width:0;}
+  .card-head input.title-input:focus{outline:none;border-bottom-color:var(--gold);}
+  .card-head input.subtitle-input{flex:1;background:transparent;border:none;border-bottom:1px solid transparent;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:4px 2px;min-width:0;}
+  .card-head input.subtitle-input:focus{outline:none;border-bottom-color:var(--gold);}
+  .card-remove{background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;line-height:1;padding:2px 4px;flex-shrink:0;}
+  .card-remove:hover{color:var(--neg);}
+  .card-subtotal{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--text);white-space:nowrap;flex-shrink:0;}
+
+  .holdings{padding-left:0;}
+  .holding-row{display:grid;grid-template-columns:1fr 70px 64px 110px 78px 26px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--hairline);}
+  .holding-row:last-child{border-bottom:none;}
+  .holding-row input, .holding-row select{
+    background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);
+    font-family:'IBM Plex Mono',monospace;font-size:13px;padding:4px 2px;width:100%;
+  }
+  .holding-row select{color:var(--text-muted);}
+  .holding-row input:focus, .holding-row select:focus{outline:none;border-bottom-color:var(--gold);}
+  .holding-row .h-value, .holding-row .h-ret{text-align:right;}
+  .h-remove{background:transparent;border:none;color:var(--text-muted);font-size:16px;cursor:pointer;line-height:1;padding:0;}
+  .h-remove:hover{color:var(--neg);}
+  .add-holding{margin:10px 0 0;font-size:12.5px;color:var(--gold);background:transparent;border:1px dashed var(--hairline);border-radius:6px;padding:6px 12px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+  .add-holding:hover{border-color:var(--gold);}
+  .add-card{margin:6px 0 0;font-size:13px;color:var(--gold);background:transparent;border:1px dashed var(--hairline);border-radius:8px;padding:10px 14px;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;width:100%;text-align:center;}
+  .add-card:hover{border-color:var(--gold);}
+  .aporte-line{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:13px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;}
+  .aporte-line input{width:100px;background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:3px 4px;text-align:right;}
+
+  .caixa-row{display:grid;grid-template-columns:1fr 78px 130px 26px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--hairline);}
+  .caixa-row:last-child{border-bottom:none;}
+  .caixa-row input, .caixa-row select{
+    background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);
+    font-family:'IBM Plex Mono',monospace;font-size:14px;padding:5px 2px;width:100%;
+  }
+  .caixa-row select{color:var(--text-muted);}
+  .caixa-row .c-value{text-align:right;}
+  .caixa-row input:focus, .caixa-row select:focus{outline:none;border-bottom-color:var(--gold);}
+
+  .imovel-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 28px;}
+  @media (max-width:600px){.imovel-grid{grid-template-columns:1fr;}}
+  .field{margin-bottom:4px;}
+  .field label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;font-family:'IBM Plex Mono',monospace;}
+  .field input{width:100%;background:var(--panel-2);border:1px solid var(--hairline);border-radius:6px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:14px;padding:8px 10px;}
+  .field input:focus{outline:none;border-color:var(--gold);}
+  .field-with-currency{display:flex;gap:8px;}
+  .field-with-currency input{flex:1;min-width:0;}
+  .field-with-currency select{width:84px;flex-shrink:0;background:var(--panel-2);border:1px solid var(--hairline);border-radius:6px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;font-size:14px;padding:8px 6px;}
+  .field-with-currency select:focus{outline:none;border-color:var(--gold);}
+  .fin-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px;}
+  .fin-card{background:var(--panel-2);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;}
+  .fin-card .k{font-size:11.5px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px;}
+  .fin-card .v{font-size:18px;font-family:'IBM Plex Mono',monospace;}
+
+  .charts{display:grid;grid-template-columns:1fr 1.4fr;gap:24px;margin-top:10px;}
+  @media (max-width:640px){.charts{grid-template-columns:1fr;}}
+  .chart-card{background:var(--panel);border:1px solid var(--hairline);border-radius:10px;padding:18px;}
+  .chart-card h3{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin:0 0 14px;font-weight:500;}
+  .chart-box{position:relative;height:220px;}
+  .legend{display:flex;flex-wrap:wrap;gap:12px 18px;margin-top:12px;font-size:12px;color:var(--text-muted);}
+  .legend span.dot{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px;}
+
+  .horizon-row{display:flex;align-items:center;gap:14px;margin-bottom:14px;font-size:13px;color:var(--text-muted);}
+  .horizon-row input[type=range]{flex:1;}
+  .horizon-row .val{font-family:'IBM Plex Mono',monospace;color:var(--text);min-width:60px;text-align:right;}
+
+  .actions{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+  button.btn{font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:7px;border:1px solid var(--hairline);cursor:pointer;background:transparent;color:var(--text);}
+  button.primary{background:var(--gold);border-color:var(--gold);color:#1a1408;}
+  button.primary:hover{filter:brightness(1.08);}
+  button.btn:hover{border-color:var(--text-muted);}
+  button.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+  .status{font-size:12.5px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;}
+  .hint{font-size:12px;color:var(--text-muted);margin:-4px 0 14px;}
+  .quote-row{display:grid;grid-template-columns:1fr 90px 100px 100px 130px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--hairline);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .quote-row:first-child{border-top:1px dashed var(--hairline);}
+  .quote-row.head{color:var(--text-muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;}
+  .quote-row .q-up{color:var(--teal);}
+  .quote-row .q-down{color:var(--neg);}
+  #quoteChartSelect, .chart-select{width:100%;background:var(--panel-2);border:1px solid var(--hairline);border-radius:6px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:14px;padding:8px 10px;}
+  #versionBar button{background:#1a1a1a;color:var(--gold);border:1px solid #1a1a1a;}
+  body.preview-mode .wrap{pointer-events:none;opacity:0.85;user-select:none;}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important;}}
+
+  @media print{
+    :root{
+      --ink:#ffffff; --panel:#ffffff; --panel-2:#f6f6f4; --hairline:#cccccc;
+      --gold:#8a6d00; --teal:#1f7a72; --brl:#2c6ea6; --purple:#7a5ea8;
+      --text:#111111; --text-muted:#555555; --neg:#a33f2f;
+    }
+    body{padding:0;}
+    .wrap{max-width:100%;}
+    /* Hide anything that's an editing/action control — doesn't make sense on paper/PDF */
+    button, .actions, input[type=file], .horizon-row input[type=range], .print-hide, #versionBar{
+      display:none !important;
+    }
+    /* Fields become plain text — no box, no background */
+    input, select{
+      border:none !important; background:transparent !important; color:inherit !important; padding:2px 0 !important;
+    }
+    .charts{grid-template-columns:1fr;}
+    .block, .card, .fin-card, .chart-card{break-inside:avoid; page-break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div id="versionBar" style="display:none;position:sticky;top:0;z-index:100;background:var(--gold);color:#1a1a1a;padding:10px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px;align-items:center;gap:12px;flex-wrap:wrap;">
+  <button id="versionPrev" class="btn" style="padding:4px 10px;">◀ Previous</button>
+  <span id="versionLabel"></span>
+  <button id="versionNext" class="btn" style="padding:4px 10px;">Next ▶</button>
+  <button id="versionRestore" class="btn primary" style="padding:4px 10px;">Restore this version</button>
+  <button id="versionExit" class="btn" style="padding:4px 10px;">Back to current</button>
+</div>
+<div class="wrap">
+  <p class="eyebrow">Consolidated balance · updated manually</p>
+  <h1>Net Worth</h1>
+  <div class="hero-value" id="heroTotal">QAR —</div>
+  <div class="hero-sub" id="heroSub">loading…</div>
+
+  <div class="rates">
+    <div class="rate-field">1 USD = <input type="number" id="rateUsd" step="0.001"> QAR</div>
+    <div class="rate-field">1 BRL = <input type="number" id="rateBrl" step="0.001"> QAR</div>
+    <div class="rate-field">1 EUR = <input type="number" id="rateEur" step="0.001"> QAR</div>
+    <div class="rate-field">1 CHF = <input type="number" id="rateChf" step="0.001"> QAR</div>
+    <div class="rate-field">1 GBP = <input type="number" id="rateGbp" step="0.001"> QAR</div>
+  </div>
+  <div class="actions" style="margin:6px 0 18px;">
+    <button class="btn" id="btnRefreshRates">Update exchange rates</button>
+    <span class="status" id="ratesStatus"></span>
+  </div>
+
+  <section class="block print-hide" id="syncSection" style="display:none;">
+    <div class="block-head"><span class="block-title">Cloud sync</span></div>
+    <p class="hint">Sign in to sync this dashboard across your devices via a password-free email link. Leave this section alone to keep everything 100% local and offline — nothing here is required.</p>
+    <div id="syncLoggedOut">
+      <div class="field" style="max-width:320px;">
+        <label>Email</label>
+        <input type="email" id="syncEmail" placeholder="you@example.com">
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="btnSyncLogin">Send magic link</button>
+      </div>
+    </div>
+    <div id="syncLoggedIn" style="display:none;">
+      <p>Signed in as <strong id="syncEmailLabel"></strong></p>
+      <div class="actions">
+        <button class="btn" id="btnSyncNow">Sync now</button>
+        <button class="btn" id="btnSyncLogout">Log out</button>
+      </div>
+    </div>
+    <span class="status" id="syncStatus"></span>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Cash</span><span class="block-subtotal" id="sub-caixa"></span></div>
+    <div id="caixa-list"></div>
+    <button class="add-card" id="btnAddCaixa">+ add cash account</button>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Investment groups</span></div>
+    <p class="hint">Each group represents an institution/strategy (e.g. a broker). Add as many as you need.</p>
+    <div id="groups-list"></div>
+    <button class="add-card" id="btnAddGroup">+ add investment group</button>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Properties</span></div>
+    <p class="hint">Each property can have its own financing.</p>
+    <div id="imoveis-list"></div>
+    <button class="add-card" id="btnAddImovel">+ add property</button>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Personal assets</span><span class="block-subtotal" id="sub-bens"></span></div>
+    <p class="hint">Valuable items that aren't investments or properties (motorcycle, car, etc). Static value — update manually whenever you know the market value.</p>
+    <div id="bens-list"></div>
+    <button class="add-card" id="btnAddBem">+ add asset</button>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Market quotes (real-time)</span></div>
+    <p class="hint">Informational panel only — not included in the total net worth calculation. Fill in the "Ticker" field of an asset (in the "Investment groups" section above) to track it here. Accepts stock/ETF tickers (e.g. IWDA.AS, CSPX.L, HOT.DEX) and crypto codes (BTC, ETH, ADA, SOL, DOT, DOGE, XRP, LTC, BNB, MATIC, AVAX). Crypto quotes come from CoinGecko (no key needed); stock/ETF quotes come from Financial Modeling Prep (free key required).</p>
+
+    <div class="field print-hide" style="max-width:420px;">
+      <label>API key (Financial Modeling Prep — free, only needed for stock/ETF tickers)</label>
+      <input type="text" id="apiKeyFmp" placeholder="Paste your free key here">
+    </div>
+    <p class="hint print-hide">Only tracking crypto? You can skip this — CoinGecko needs no key. For stock/ETF tickers, create a free key at <span style="color:var(--gold)">financialmodelingprep.com/developer/docs</span> — no card required. The key is stored only in this browser.</p>
+
+    <div class="actions" style="margin:10px 0;">
+      <button class="btn primary" id="btnRefreshQuotes">Update quotes</button>
+      <span class="status" id="quotesStatus"></span>
+    </div>
+
+    <div id="quotesTable"></div>
+
+    <div class="field" style="max-width:320px;margin-top:16px;">
+      <label>View comparison chart for</label>
+      <select id="quoteChartSelect"></select>
+    </div>
+    <div class="chart-card">
+      <h3>Variation (%): market price vs. your reported value</h3>
+      <div class="chart-box"><canvas id="quoteChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Current allocation</h3>
+        <div class="chart-box"><canvas id="donut"></canvas></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Actual net worth history</h3>
+        <select id="historyFilterSelect" class="chart-select" style="margin-bottom:10px;"></select>
+        <div class="chart-box"><canvas id="historyChart"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-top:24px;">
+      <h3>Planned vs. actual monthly contributions</h3>
+      <p class="hint">Fill in "Actual contribution this month" on each investment group, then click "Log this month's contributions" to record it. Compares what you planned to invest against what you actually invested, month by month.</p>
+      <select id="aportesFilterSelect" class="chart-select" style="margin-bottom:10px;"></select>
+      <div class="chart-box"><canvas id="aportesChart"></canvas></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnSave">Save today's snapshot</button>
+      <button class="btn" id="btnVersionHistory">Version history</button>
+      <button class="btn" id="btnLogAportes">Log this month's contributions</button>
+      <button class="btn" id="btnExportPdf">Export PDF</button>
+      <button class="btn" id="btnReset">Clear history</button>
+      <button class="btn" id="btnExport">Export backup</button>
+      <button class="btn" id="btnImport">Import backup</button>
+      <input type="file" id="fileImport" accept="application/json" style="display:none">
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Monthly budget</span></div>
+    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). This lets you check whether the monthly contributions configured in the investment groups fit your actual budget.</p>
+
+    <div class="imovel-grid">
+      <div class="field">
+        <label>Net monthly salary</label>
+        <div class="field-with-currency">
+          <input type="number" id="orcSalarioValue" step="100">
+          <select id="orcSalarioCurrency"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Base monthly expenses (excl. contributions)</label>
+        <div class="field-with-currency">
+          <input type="number" id="orcGastoValue" step="100">
+          <select id="orcGastoCurrency"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="fin-summary">
+      <div class="fin-card"><div class="k">Monthly salary</div><div class="v" id="orc-salario"></div></div>
+      <div class="fin-card"><div class="k">Base monthly expenses</div><div class="v" id="orc-gasto"></div></div>
+      <div class="fin-card"><div class="k">Planned monthly contributions (all groups)</div><div class="v" id="orc-aportes"></div></div>
+      <div class="fin-card"><div class="k">Monthly surplus / deficit</div><div class="v" id="orc-sobra"></div></div>
+    </div>
+
+    <div id="orc-warning" class="aporte-warning" style="display:none;color:var(--neg);font-size:12px;margin-top:12px;"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Future projection</span></div>
+    <div class="horizon-row">Horizon: <input type="range" id="horizon" min="1" max="25" step="1"> <span class="val" id="horizonVal"></span></div>
+    <div class="chart-card">
+      <h3>Projected net worth (using the returns and contributions above)</h3>
+      <div class="chart-box"><canvas id="projChart"></canvas></div>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/chart.umd.js"></script>
+<script src="vendor/supabase.umd.js"></script>
+<script>
+const PALETTE = ['#3FA6A0','#C9A227','#5FA8D3','#B08FD6','#C46A5A','#7FBF6A','#E08E45','#6A8CC4'];
+const STORAGE_KEY = 'networth_state_v3';
+const HISTORY_KEY = 'networth_history_v3';
+const QUOTES_KEY = 'networth_quotes_v1';
+const APORTES_KEY = 'networth_aportes_v1';
+const VERSIONS_KEY = 'networth_versions_v1';
+
+function uid(){ return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+// Escapes values before inserting them into innerHTML — prevents the screen from breaking with empty/undefined
+// fields (e.g. an old imported backup) and prevents typed text from becoming executable HTML/script.
+function esc(str){
+  return String(str==null ? '' : str).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const CURRENCIES = ['QAR','USD','BRL','EUR','CHF','GBP'];
+function currencyOptions(selected){
+  return CURRENCIES.map(c=>`<option value="${c}" ${c===selected?'selected':''}>${c}</option>`).join('');
+}
+
+function defaultState(){
+  return {
+    version: 3,
+    rateUsd: 3.64, rateBrl: 0.719, rateEur: 3.95, rateChf: 4.05, rateGbp: 4.6,
+    _rateBrlMigrated: true,
+    apiKeyFmp: '',
+    orcamento: {
+      salario: { currency:'QAR', value:0 },
+      gastoBase: { currency:'QAR', value:0 }
+    },
+    caixa: [
+      { id: uid(), name:'QNB — Checking account', currency:'QAR', value:0 }
+    ],
+    groups: [
+      { id: uid(), title:'Bucket 1 — Growth', subtitle:'Interactive Brokers', aporteMensal:0,
+        holdings:[
+          { id: uid(), name:'IWDA (MSCI World)', ticker:'', currency:'USD', value:0, ret:7 },
+          { id: uid(), name:'CSPX (S&P 500)', ticker:'', currency:'USD', value:0, ret:7.5 },
+          { id: uid(), name:'IDTM (Treasury 7-10y)', ticker:'', currency:'USD', value:0, ret:4.5 }
+        ] },
+      { id: uid(), title:'Bucket 2 — Liquidity', subtitle:'Interactive Brokers / Swissquote', aporteMensal:0,
+        holdings:[
+          { id: uid(), name:'IB01 (T-Bills 0-1y)', ticker:'', currency:'USD', value:0, ret:4 },
+          { id: uid(), name:'Money market (Swissquote)', ticker:'', currency:'USD', value:0, ret:3.8 }
+        ] },
+      { id: uid(), title:'Brazil — BTG (CNR)', subtitle:'BTG Pactual', aporteMensal:0,
+        holdings:[
+          { id: uid(), name:'Tesouro Selic', ticker:'', currency:'BRL', value:0, ret:10.5 },
+          { id: uid(), name:'Tesouro IPCA+', ticker:'', currency:'BRL', value:0, ret:11.5 }
+        ] }
+    ],
+    imoveis: [
+      { id: uid(), nome:'Qatar', valor:0, apreciacao:3, aluguel:0, imposto:0, entrada:0, valorCompra:0,
+        fin:{ principal:0, taxa:4.5, prazoAnos:7, parcelasPagas:0 } }
+    ],
+    bens: [
+      { id: uid(), name:'Motorcycle', currency:'QAR', value:0 },
+      { id: uid(), name:'Car', currency:'QAR', value:0 }
+    ],
+    horizonAnos: 15
+  };
+}
+
+let state = defaultState();
+let history = [];
+// quotesLog.tickers[TICKER] = [{date, price, changePercent}]  (daily close, logged every time "Update quotes" is clicked)
+// quotesLog.holdings[holdingId] = [{date, value}]              (manual asset value, logged at the same time, for comparison)
+let quotesLog = { tickers:{}, holdings:{} };
+// aportesLog.groups[groupId] = [{month:'YYYY-MM', planned, actual, groupTitle}]  (one entry per month, logged via "Log this month's contributions")
+let aportesLog = { groups:{} };
+// versionsLog[i] = {id, timestamp (ISO, with time), state: <deep copy of the full state at that moment>}
+// created every time "Save today's snapshot" is clicked — lets you browse/restore a full point-in-time copy of everything, not just totals
+let versionsLog = [];
+let previewVersionIndex = null; // null = showing live data; otherwise index into versionsLog being previewed read-only
+let donutChart, historyChart, projChart, quoteChart, aportesChart;
+
+function fmtQAR(n){ const s = n<0?'-':''; return s+'QAR '+Math.round(Math.abs(n)).toLocaleString('en-US'); }
+function toQAR(v,cur){
+  if(cur==='QAR') return v;
+  if(cur==='USD') return v*state.rateUsd;
+  if(cur==='BRL') return v*state.rateBrl;
+  if(cur==='EUR') return v*state.rateEur;
+  if(cur==='CHF') return v*state.rateChf;
+  if(cur==='GBP') return v*state.rateGbp;
+  return v;
+}
+function fromQAR(qarValue,cur){
+  if(cur==='QAR') return qarValue;
+  if(cur==='USD') return qarValue/state.rateUsd;
+  if(cur==='BRL') return qarValue/state.rateBrl;
+  if(cur==='EUR') return qarValue/state.rateEur;
+  if(cur==='CHF') return qarValue/state.rateChf;
+  if(cur==='GBP') return qarValue/state.rateGbp;
+  return qarValue;
+}
+function convertCurrency(v, fromCur, toCur){
+  if(fromCur===toCur || fromCur==='?') return v;
+  return fromQAR(toQAR(v, fromCur), toCur);
+}
+
+function bucketTotalQAR(arr){ return arr.reduce((s,h)=> s+toQAR(Number(h.value)||0,h.currency),0); }
+function caixaTotalQAR(){ return bucketTotalQAR(state.caixa); }
+function bensTotalQAR(){ return bucketTotalQAR(state.bens); }
+
+function loanPayment(P, ratePct, years){
+  const c=ratePct/100/12, n=years*12;
+  if(P<=0||n<=0) return 0;
+  return P*c*Math.pow(1+c,n)/(Math.pow(1+c,n)-1);
+}
+// Outstanding balance considering a constant installment amount (pmt) that differs from the bank's
+// minimum payment — used when the rent applied to payoff exceeds the contractual installment.
+function loanBalanceGeneral(P, ratePct, pmt, k){
+  const c = ratePct/100/12;
+  // sanity limit: above 1200 months (100 years) the math can blow up (Infinity - Infinity = NaN)
+  // with values typed in by mistake; no real financing gets anywhere near that.
+  k = Math.max(0, Math.min(Number(k)||0, 1200));
+  if(P<=0 || k<=0) return Math.max(0,P);
+  if(pmt<=0) return P;
+  if(c===0) return Math.max(0, P - pmt*k);
+  const bal = P*Math.pow(1+c,k) - pmt*(Math.pow(1+c,k)-1)/c;
+  return Math.max(0, bal);
+}
+// How many months are left to zero out the balance, paying pmt per month from now on.
+function monthsToPayoff(balance, ratePct, pmt){
+  if(balance<=0) return 0;
+  const c = ratePct/100/12;
+  if(pmt<=0) return Infinity;
+  if(c===0) return Math.ceil(balance/pmt);
+  if(pmt <= balance*c) return Infinity; // installment doesn't even cover the interest
+  return Math.max(0, Math.ceil(Math.log(pmt/(pmt-balance*c)) / Math.log(1+c)));
+}
+// All net rent received is invested toward paying off the financing: the effective installment
+// used to amortize is the larger of the bank's minimum installment and the net rent.
+function imovelParcelaQuitacao(im){
+  const M = loanPayment(im.fin.principal, im.fin.taxa, im.fin.prazoAnos);
+  const rentNet = (Number(im.aluguel)||0)*(1-(Number(im.imposto)||0)/100);
+  return Math.max(M, rentNet);
+}
+function imovelSaldoAtual(im){
+  const pmt = imovelParcelaQuitacao(im);
+  return loanBalanceGeneral(im.fin.principal, im.fin.taxa, pmt, im.fin.parcelasPagas);
+}
+function imovelEquity(im){
+  const bal = imovelSaldoAtual(im);
+  return (Number(im.valor)||0) - bal;
+}
+
+/* ---------- render: simple buckets (cash / personal assets) ---------- */
+// Cash and Personal assets have exactly the same structure (name + currency + value),
+// so they share the same rendering and the same listeners, parameterized by config.
+const BUCKET_CONFIGS = {
+  caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account' },
+  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset' }
+};
+function renderBucket(key){
+  const cfg = BUCKET_CONFIGS[key];
+  const container = document.getElementById(cfg.containerId);
+  container.innerHTML = '';
+  state[cfg.arrayKey].forEach(item=>{
+    const row = document.createElement('div');
+    row.className='caixa-row';
+    row.dataset.id=item.id;
+    row.innerHTML = `
+      <input type="text" data-field="name" value="${esc(item.name)}" placeholder="${cfg.namePlaceholder}">
+      <select data-field="currency">${currencyOptions(item.currency)}</select>
+      <input class="c-value" type="number" data-field="value" value="${item.value}" step="100">
+      <button class="h-remove" data-action="remove" aria-label="${cfg.removeLabel}">×</button>
+    `;
+    container.appendChild(row);
+  });
+}
+function attachBucketListeners(key){
+  const cfg = BUCKET_CONFIGS[key];
+  const container = document.getElementById(cfg.containerId);
+  container.addEventListener('input', e=>{
+    const row = e.target.closest('.caixa-row'); if(!row) return;
+    const item = state[cfg.arrayKey].find(x=>x.id===row.dataset.id); if(!item) return;
+    const field = e.target.dataset.field;
+    item[field] = (field==='value') ? (parseFloat(e.target.value)||0) : e.target.value;
+    updateComputed(); saveAll();
+  });
+  container.addEventListener('click', e=>{
+    if(e.target.dataset.action==='remove'){
+      const row = e.target.closest('.caixa-row');
+      const item = state[cfg.arrayKey].find(x=>x.id===row.dataset.id);
+      if(!confirm(`Remove "${(item&&item.name)||'unnamed'}"?`)) return;
+      state[cfg.arrayKey] = state[cfg.arrayKey].filter(x=>x.id!==row.dataset.id);
+      renderBucket(key); updateComputed(); saveAll();
+    }
+  });
+  document.getElementById(cfg.addBtnId).addEventListener('click', ()=>{
+    state[cfg.arrayKey].push({ id:uid(), name:'', currency:'QAR', value:0 });
+    renderBucket(key); updateComputed(); saveAll();
+  });
+}
+
+/* ---------- render: groups ---------- */
+function renderHoldingsInto(container, groupId, holdings){
+  container.innerHTML = '';
+  holdings.forEach(h=>{
+    const row = document.createElement('div');
+    row.className='holding-row';
+    row.dataset.group=groupId; row.dataset.id=h.id;
+    row.innerHTML = `
+      <input type="text" data-field="name" value="${esc(h.name)}" placeholder="Asset name">
+      <input type="text" data-field="ticker" value="${esc(h.ticker||'')}" placeholder="Ticker" title="Stock ticker or crypto symbol (optional) — e.g. IWDA.AS, CSPX.L, HOT.DEX, BTC, ETH, ADA. Fill in only if you want a real-time quote for this asset.">
+      <select data-field="currency">${currencyOptions(h.currency)}</select>
+      <input class="h-value" type="number" data-field="value" value="${h.value}" step="100">
+      <input class="h-ret" type="number" data-field="ret" value="${h.ret}" step="0.1">
+      <button class="h-remove" data-action="remove" aria-label="Remove asset">×</button>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function renderGroups(){
+  const container = document.getElementById('groups-list');
+  container.innerHTML = '';
+  state.groups.forEach(g=>{
+    const card = document.createElement('div');
+    card.className='card';
+    card.dataset.id=g.id;
+    card.innerHTML = `
+      <div class="card-head">
+        <input class="title-input" data-gfield="title" value="${esc(g.title)}" placeholder="Group name">
+        <span class="card-subtotal" data-role="subtotal"></span>
+        <button class="card-remove" data-action="remove-group" aria-label="Remove group">×</button>
+      </div>
+      <input class="subtitle-input" data-gfield="subtitle" value="${esc(g.subtitle)}" placeholder="Institution / description (optional)">
+      <div class="holdings" data-role="holdings"></div>
+      <button class="add-holding" data-action="add-holding">+ add asset</button>
+      <div class="aporte-line">Planned monthly contribution: <input type="number" data-gfield="aporteMensal" value="${g.aporteMensal}" step="100"> QAR/month</div>
+      <div class="aporte-line">Actual contribution this month: <input type="number" data-gfield="aporteRealizadoDraft" value="${g.aporteRealizadoDraft||0}" step="100"> QAR</div>
+      <div class="aporte-warning" data-role="aporte-warning" style="display:${(g.holdings.length===0 && Number(g.aporteMensal)>0) ? 'block' : 'none'};color:var(--neg);font-size:12px;margin-top:4px;">⚠ This group has no assets — the monthly contribution won't be allocated anywhere in the projection.</div>
+    `;
+    container.appendChild(card);
+    renderHoldingsInto(card.querySelector('[data-role="holdings"]'), g.id, g.holdings);
+  });
+}
+
+function updateAporteWarning(card, g){
+  const el = card.querySelector('[data-role="aporte-warning"]');
+  if(!el) return;
+  el.style.display = (g.holdings.length===0 && Number(g.aporteMensal)>0) ? 'block' : 'none';
+}
+
+function attachGroupListeners(){
+  const container = document.getElementById('groups-list');
+  container.addEventListener('input', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
+    if(e.target.dataset.gfield){
+      const field = e.target.dataset.gfield;
+      g[field] = (field==='aporteMensal'||field==='aporteRealizadoDraft') ? (parseFloat(e.target.value)||0) : e.target.value;
+      updateAporteWarning(card, g);
+      updateComputed(); saveAll();
+      return;
+    }
+    const hRow = e.target.closest('.holding-row'); if(!hRow) return;
+    const h = g.holdings.find(x=>x.id===hRow.dataset.id); if(!h) return;
+    const field = e.target.dataset.field;
+    h[field] = (field==='value'||field==='ret') ? (parseFloat(e.target.value)||0) : e.target.value;
+    if(field==='ticker'){ renderQuotesPanel(); }
+    updateComputed(); saveAll();
+  });
+  container.addEventListener('click', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
+    if(e.target.dataset.action==='remove-group'){
+      if(!confirm(`Remove the group "${g.title||'unnamed'}" and all its assets?`)) return;
+      state.groups = state.groups.filter(x=>x.id!==g.id);
+      renderGroups(); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='add-holding'){
+      g.holdings.push({ id:uid(), name:'', ticker:'', currency:'USD', value:0, ret:5 });
+      renderHoldingsInto(card.querySelector('[data-role="holdings"]'), g.id, g.holdings);
+      updateAporteWarning(card, g);
+      updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='remove'){
+      const hRow = e.target.closest('.holding-row'); if(!hRow) return;
+      const h = g.holdings.find(x=>x.id===hRow.dataset.id);
+      if(!confirm(`Remove the asset "${(h&&h.name)||'unnamed'}"?`)) return;
+      g.holdings = g.holdings.filter(x=>x.id!==hRow.dataset.id);
+      renderHoldingsInto(card.querySelector('[data-role="holdings"]'), g.id, g.holdings);
+      updateAporteWarning(card, g);
+      updateComputed(); saveAll();
+    }
+  });
+  document.getElementById('btnAddGroup').addEventListener('click', ()=>{
+    state.groups.push({ id:uid(), title:'New group', subtitle:'', aporteMensal:0, aporteRealizadoDraft:0, holdings:[] });
+    renderGroups(); updateComputed(); saveAll();
+  });
+}
+
+/* ---------- render: imoveis ---------- */
+function renderImoveis(){
+  const container = document.getElementById('imoveis-list');
+  container.innerHTML = '';
+  state.imoveis.forEach(im=>{
+    const card = document.createElement('div');
+    card.className='card';
+    card.dataset.id=im.id;
+    card.innerHTML = `
+      <div class="card-head">
+        <input class="title-input" data-ifield="nome" value="${esc(im.nome)}" placeholder="Property name">
+        <button class="card-remove" data-action="remove-imovel" aria-label="Remove property">×</button>
+      </div>
+      <div class="imovel-grid">
+        <div class="field"><label>Current market value (QAR)</label><input type="number" data-ifield="valor" value="${im.valor}" step="10000"></div>
+        <div class="field"><label>Estimated annual appreciation (%)</label><input type="number" data-ifield="apreciacao" value="${im.apreciacao}" step="0.5"></div>
+        <div class="field"><label>Monthly rent received (QAR)</label><input type="number" data-ifield="aluguel" value="${im.aluguel}" step="100"></div>
+        <div class="field"><label>Tax on rent (%)</label><input type="number" data-ifield="imposto" value="${im.imposto}" step="1"></div>
+        <div class="field"><label>Down payment (QAR)</label><input type="number" data-ifield="entrada" value="${im.entrada}" step="10000"></div>
+        <div class="field"><label>Purchase price (down payment + financing)</label><input type="number" data-ifield="valorCompra" value="${im.valorCompra}" step="10000"></div>
+        <div class="field"><label>Initial loan / principal (QAR)</label><input type="number" data-finfield="principal" value="${im.fin.principal}" step="10000"></div>
+        <div class="field"><label>Annual interest rate (%)</label><input type="number" data-finfield="taxa" value="${im.fin.taxa}" step="0.05"></div>
+        <div class="field"><label>Loan term (years)</label><input type="number" data-finfield="prazoAnos" value="${im.fin.prazoAnos}" step="1"></div>
+        <div class="field"><label>Installments already paid</label><input type="number" data-finfield="parcelasPagas" value="${im.fin.parcelasPagas}" step="1"></div>
+      </div>
+      <div class="fin-summary">
+        <div class="fin-card"><div class="k">Minimum installment (contract)</div><div class="v" data-role="parcela"></div></div>
+        <div class="fin-card"><div class="k">Payoff installment (w/ rent)</div><div class="v" data-role="parcelaQuitacao"></div></div>
+        <div class="fin-card"><div class="k">Current outstanding balance</div><div class="v" data-role="saldo"></div></div>
+        <div class="fin-card"><div class="k">Installments remaining</div><div class="v" data-role="restantes"></div></div>
+        <div class="fin-card"><div class="k">Remaining interest to pay</div><div class="v" data-role="juros"></div></div>
+        <div class="fin-card"><div class="k">Total remaining until payoff</div><div class="v" data-role="totalRestante"></div></div>
+        <div class="fin-card"><div class="k">Current equity in the property</div><div class="v" data-role="equity"></div></div>
+        <div class="fin-card"><div class="k">Net rent − minimum installment</div><div class="v" data-role="fluxo"></div></div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function attachImovelListeners(){
+  const container = document.getElementById('imoveis-list');
+  container.addEventListener('input', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const im = state.imoveis.find(x=>x.id===card.dataset.id); if(!im) return;
+    if(e.target.dataset.ifield){
+      const field = e.target.dataset.ifield;
+      im[field] = (field==='nome') ? e.target.value : (parseFloat(e.target.value)||0);
+      if(field==='entrada'){
+        im.valorCompra = im.entrada + (im.fin.principal||0);
+        const vcInput = card.querySelector('[data-ifield="valorCompra"]');
+        if(vcInput) vcInput.value = im.valorCompra;
+      } else if(field==='valorCompra'){
+        im.entrada = im.valorCompra - (im.fin.principal||0);
+        const enInput = card.querySelector('[data-ifield="entrada"]');
+        if(enInput) enInput.value = im.entrada;
+      }
+      updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.finfield){
+      const field = e.target.dataset.finfield;
+      im.fin[field] = parseFloat(e.target.value)||0;
+      if(field==='principal'){
+        im.valorCompra = (im.entrada||0) + im.fin.principal;
+        const vcInput = card.querySelector('[data-ifield="valorCompra"]');
+        if(vcInput) vcInput.value = im.valorCompra;
+      }
+      updateComputed(); saveAll();
+    }
+  });
+  container.addEventListener('click', e=>{
+    if(e.target.dataset.action==='remove-imovel'){
+      const card = e.target.closest('.card'); if(!card) return;
+      const im = state.imoveis.find(x=>x.id===card.dataset.id);
+      if(!confirm(`Remove the property "${(im&&im.nome)||'unnamed'}"?`)) return;
+      state.imoveis = state.imoveis.filter(x=>x.id!==card.dataset.id);
+      renderImoveis(); updateComputed(); saveAll();
+    }
+  });
+  document.getElementById('btnAddImovel').addEventListener('click', ()=>{
+    state.imoveis.push({ id:uid(), nome:'New property', valor:0, apreciacao:3, aluguel:0, imposto:0, entrada:0, valorCompra:0,
+      fin:{ principal:0, taxa:4.5, prazoAnos:15, parcelasPagas:0 } });
+    renderImoveis(); updateComputed(); saveAll();
+  });
+}
+
+/* ---------- rates / horizon ---------- */
+function bindSimpleField(id, path){
+  const el = document.getElementById(id);
+  const parts = path.split('.');
+  const get = ()=>{ let o=state; parts.forEach(p=>o=o[p]); return o; };
+  const set = (v)=>{ let o=state; for(let i=0;i<parts.length-1;i++) o=o[parts[i]]; o[parts[parts.length-1]] = v; };
+  el.value = get();
+  el.addEventListener('input', ()=>{
+    set(parseFloat(el.value)||0);
+    updateComputed(); saveAll();
+  });
+}
+
+/* ---------- computed / charts ---------- */
+/* ---------- monthly budget ---------- */
+function renderOrcamento(){
+  document.getElementById('orcSalarioValue').value = state.orcamento.salario.value;
+  document.getElementById('orcSalarioCurrency').innerHTML = currencyOptions(state.orcamento.salario.currency);
+  document.getElementById('orcGastoValue').value = state.orcamento.gastoBase.value;
+  document.getElementById('orcGastoCurrency').innerHTML = currencyOptions(state.orcamento.gastoBase.currency);
+}
+
+function attachOrcamentoListeners(){
+  const salarioValueEl = document.getElementById('orcSalarioValue');
+  const salarioCurEl = document.getElementById('orcSalarioCurrency');
+  const gastoValueEl = document.getElementById('orcGastoValue');
+  const gastoCurEl = document.getElementById('orcGastoCurrency');
+
+  salarioValueEl.addEventListener('input', ()=>{
+    state.orcamento.salario.value = parseFloat(salarioValueEl.value)||0;
+    updateComputed(); saveAll();
+  });
+  salarioCurEl.addEventListener('change', ()=>{
+    state.orcamento.salario.currency = salarioCurEl.value;
+    updateComputed(); saveAll();
+  });
+  gastoValueEl.addEventListener('input', ()=>{
+    state.orcamento.gastoBase.value = parseFloat(gastoValueEl.value)||0;
+    updateComputed(); saveAll();
+  });
+  gastoCurEl.addEventListener('change', ()=>{
+    state.orcamento.gastoBase.currency = gastoCurEl.value;
+    updateComputed(); saveAll();
+  });
+}
+
+function updateOrcamento(){
+  const salarioQAR = toQAR(Number(state.orcamento.salario.value)||0, state.orcamento.salario.currency);
+  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const aportesQAR = state.groups.reduce((s,g)=>s+(Number(g.aporteMensal)||0),0);
+  const sobraQAR = salarioQAR - gastoBaseQAR - aportesQAR;
+
+  document.getElementById('orc-salario').textContent = fmtQAR(salarioQAR)+'/month';
+  document.getElementById('orc-gasto').textContent = fmtQAR(gastoBaseQAR)+'/month';
+  document.getElementById('orc-aportes').textContent = fmtQAR(aportesQAR)+'/month';
+  const sobraEl = document.getElementById('orc-sobra');
+  sobraEl.textContent = fmtQAR(sobraQAR)+'/month';
+  sobraEl.style.color = sobraQAR < 0 ? 'var(--neg)' : 'var(--teal)';
+
+  // only warn if the salary has been filled in — avoids a false alarm for someone who hasn't set up their budget yet
+  const warningEl = document.getElementById('orc-warning');
+  if(salarioQAR > 0 && sobraQAR < 0){
+    warningEl.style.display = 'block';
+    warningEl.textContent = `⚠ Planned monthly contributions (${fmtQAR(aportesQAR)}/month) plus your base expenses exceed your salary by ${fmtQAR(-sobraQAR)}/month — the future projection assumes you'll somehow be able to cover that difference.`;
+  } else {
+    warningEl.style.display = 'none';
+  }
+}
+
+function computeBreakdown(){
+  const caixa = caixaTotalQAR();
+  const bens = bensTotalQAR();
+  const groupTotals = state.groups.map(g=>({ id:g.id, label:g.title||'Group', value: bucketTotalQAR(g.holdings) }));
+  const imovelTotals = state.imoveis.map(im=>({ id:im.id, label:im.nome||'Property', value: imovelEquity(im) }));
+  const total = caixa + bens + groupTotals.reduce((s,g)=>s+g.value,0) + imovelTotals.reduce((s,i)=>s+i.value,0);
+  return { total, caixa, bens, groupTotals, imovelTotals };
+}
+
+function updateComputed(){
+  document.getElementById('sub-caixa').textContent = fmtQAR(caixaTotalQAR());
+  document.getElementById('sub-bens').textContent = fmtQAR(bensTotalQAR());
+
+  document.querySelectorAll('#groups-list .card').forEach(card=>{
+    const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
+    card.querySelector('[data-role="subtotal"]').textContent = fmtQAR(bucketTotalQAR(g.holdings));
+  });
+
+  document.querySelectorAll('#imoveis-list .card').forEach(card=>{
+    const im = state.imoveis.find(x=>x.id===card.dataset.id); if(!im) return;
+    const M = loanPayment(im.fin.principal, im.fin.taxa, im.fin.prazoAnos);
+    const rentNet = (Number(im.aluguel)||0)*(1-(Number(im.imposto)||0)/100);
+    const pmt = Math.max(M, rentNet);
+    const bal = loanBalanceGeneral(im.fin.principal, im.fin.taxa, pmt, im.fin.parcelasPagas);
+    const restantes = monthsToPayoff(bal, im.fin.taxa, pmt);
+    const nTotal = im.fin.prazoAnos*12;
+    const contratualRestantes = Math.max(0, nTotal - im.fin.parcelasPagas);
+    const totalRestante = restantes===Infinity ? Infinity : pmt*restantes;
+    const jurosRestantes = restantes===Infinity ? Infinity : Math.max(0, totalRestante - bal);
+
+    card.querySelector('[data-role="parcela"]').textContent = fmtQAR(M)+'/month';
+    card.querySelector('[data-role="parcelaQuitacao"]').textContent = fmtQAR(pmt)+'/month';
+    card.querySelector('[data-role="saldo"]').textContent = fmtQAR(bal);
+    card.querySelector('[data-role="restantes"]').textContent =
+      restantes===Infinity ? '— (rent doesn\'t cover the interest)' : `${restantes}  ·  contract: ${contratualRestantes}`;
+    card.querySelector('[data-role="juros"]').textContent = restantes===Infinity ? '—' : fmtQAR(jurosRestantes);
+    card.querySelector('[data-role="totalRestante"]').textContent = restantes===Infinity ? '—' : fmtQAR(totalRestante);
+    card.querySelector('[data-role="equity"]').textContent = fmtQAR((Number(im.valor)||0) - bal);
+
+    const fluxo = rentNet - M;
+    const fluxoEl = card.querySelector('[data-role="fluxo"]');
+    fluxoEl.textContent = fmtQAR(fluxo)+'/month';
+    fluxoEl.style.color = fluxo < 0 ? 'var(--neg)' : 'var(--teal)';
+  });
+
+  const { total, caixa, bens, groupTotals, imovelTotals } = computeBreakdown();
+  document.getElementById('heroTotal').textContent = fmtQAR(total);
+  document.getElementById('heroSub').textContent =
+    `≈ USD ${Math.round(total/(state.rateUsd||1)).toLocaleString('en-US')}  ·  ≈ R$ ${Math.round(total/(state.rateBrl||1)).toLocaleString('en-US')}`;
+
+  const categories = [];
+  if(caixa>0) categories.push({label:'Cash', value:caixa});
+  groupTotals.forEach(g=>{ if(g.value>0) categories.push({label:g.label, value:g.value}); });
+  imovelTotals.forEach(i=>{ if(i.value>0) categories.push({label:i.label, value:i.value}); });
+  if(bens>0) categories.push({label:'Personal assets', value:bens});
+
+  const labels = categories.map(c=>c.label);
+  const data = categories.map(c=>c.value);
+  const colors = categories.map((c,i)=>PALETTE[i % PALETTE.length]);
+  if(donutChart){
+    donutChart.data.labels=labels; donutChart.data.datasets[0].data=data; donutChart.data.datasets[0].backgroundColor=colors; donutChart.update();
+  } else {
+    donutChart = new Chart(document.getElementById('donut'), {
+      type:'doughnut', data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'#1B2530'}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false}}}
+    });
+  }
+  document.getElementById('legend').innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${l}</span>`).join('');
+
+  updateOrcamento();
+
+  renderHistoryChart();
+  renderProjection();
+}
+
+// builds the filter dropdown: total, each category (cash/group/property/personal assets),
+// and — nested under each group — each individual holding, so growth can be inspected at either level
+function historyFilterOptionsHtml(){
+  let html = '<option value="total">Total (all assets)</option>';
+  html += `<option value="cat:${encodeURIComponent('Cash')}">Cash</option>`;
+  state.groups.forEach(g=>{
+    const label = g.title || 'Group';
+    html += `<optgroup label="${esc(label)}">`;
+    html += `<option value="cat:${encodeURIComponent(label)}">${esc(label)} (total)</option>`;
+    g.holdings.forEach(h=>{
+      html += `<option value="holding:${esc(h.id)}">${esc(h.name||'(unnamed)')}</option>`;
+    });
+    html += `</optgroup>`;
+  });
+  state.imoveis.forEach(im=>{
+    const label = im.nome || 'Property';
+    html += `<option value="cat:${encodeURIComponent(label)}">${esc(label)}</option>`;
+  });
+  html += `<option value="cat:${encodeURIComponent('Personal assets')}">Personal assets</option>`;
+  return html;
+}
+
+function renderHistoryChart(){
+  const selectEl = document.getElementById('historyFilterSelect');
+  const prevSelected = selectEl.value;
+  selectEl.innerHTML = historyFilterOptionsHtml();
+  selectEl.value = [...selectEl.options].some(o=>o.value===prevSelected) ? prevSelected : 'total';
+
+  const filter = selectEl.value;
+  const labels = history.map(h=>h.date);
+  const data = history.map(h=>{
+    if(filter==='total') return h.total;
+    if(filter.startsWith('cat:')){
+      const label = decodeURIComponent(filter.slice(4));
+      return (h.categories && typeof h.categories[label]==='number') ? h.categories[label] : null;
+    }
+    if(filter.startsWith('holding:')){
+      const id = filter.slice(8);
+      return (h.holdings && h.holdings[id] && typeof h.holdings[id].valueQAR==='number') ? h.holdings[id].valueQAR : null;
+    }
+    return h.total;
+  });
+
+  if(historyChart){ historyChart.data.labels=labels; historyChart.data.datasets[0].data=data; historyChart.update(); }
+  else {
+    historyChart = new Chart(document.getElementById('historyChart'), {
+      type:'line', data:{labels,datasets:[{data,borderColor:'#C9A227',backgroundColor:'rgba(201,162,39,0.08)',borderWidth:2,pointRadius:3,pointBackgroundColor:'#C9A227',fill:true,tension:0.2,spanGaps:true}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtQAR(ctx.parsed.y)}}},
+        scales:{y:{ticks:{color:'#8B93A0',callback:v=>v.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})},grid:{color:'#33404F'}},x:{ticks:{color:'#8B93A0'},grid:{display:false}}}}
+    });
+  }
+}
+
+function aportesFilterOptionsHtml(){
+  let html = '<option value="all">All groups (combined)</option>';
+  state.groups.forEach(g=>{
+    html += `<option value="${esc(g.id)}">${esc(g.title||'Group')}</option>`;
+  });
+  return html;
+}
+function aportesMonthsFor(entries){ return [...new Set(entries.map(e=>e.month))].sort(); }
+function renderAportesChart(){
+  const selectEl = document.getElementById('aportesFilterSelect');
+  const prevSelected = selectEl.value;
+  selectEl.innerHTML = aportesFilterOptionsHtml();
+  selectEl.value = [...selectEl.options].some(o=>o.value===prevSelected) ? prevSelected : 'all';
+
+  const filter = selectEl.value;
+  let labels, planned, actual;
+  if(filter==='all'){
+    const allEntries = Object.values(aportesLog.groups).flat();
+    labels = aportesMonthsFor(allEntries);
+    planned = labels.map(m=>allEntries.filter(e=>e.month===m).reduce((s,e)=>s+e.planned,0));
+    actual = labels.map(m=>allEntries.filter(e=>e.month===m).reduce((s,e)=>s+e.actual,0));
+  } else {
+    const entries = (aportesLog.groups[filter]||[]).slice().sort((a,b)=>a.month.localeCompare(b.month));
+    labels = entries.map(e=>e.month);
+    planned = entries.map(e=>e.planned);
+    actual = entries.map(e=>e.actual);
+  }
+
+  const datasets = [
+    { label:'Planned', data:planned, backgroundColor:'#3FA6A0' },
+    { label:'Actual', data:actual, backgroundColor:'#C9A227' }
+  ];
+
+  if(aportesChart){
+    aportesChart.data.labels = labels; aportesChart.data.datasets = datasets; aportesChart.update();
+  } else {
+    aportesChart = new Chart(document.getElementById('aportesChart'), {
+      type:'bar', data:{labels,datasets},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:true,labels:{color:'#8B93A0'}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+fmtQAR(ctx.parsed.y)}}},
+        scales:{y:{ticks:{color:'#8B93A0',callback:v=>v.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})},grid:{color:'#33404F'}},x:{ticks:{color:'#8B93A0'},grid:{display:false}}}}
+    });
+  }
+}
+
+// re-renders every section from the current `state` — used after a bulk state swap (backup import, entering/exiting version preview)
+function renderAllFromState(){
+  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens');
+  document.getElementById('rateUsd').value = state.rateUsd;
+  document.getElementById('rateBrl').value = state.rateBrl;
+  document.getElementById('rateEur').value = state.rateEur;
+  document.getElementById('rateChf').value = state.rateChf;
+  document.getElementById('rateGbp').value = state.rateGbp;
+  document.getElementById('horizon').value = state.horizonAnos;
+  document.getElementById('apiKeyFmp').value = state.apiKeyFmp;
+  renderOrcamento();
+  updateComputed();
+  renderQuotesPanel();
+  renderAportesChart();
+}
+
+/* ---------- version history (read-only preview + restore) ---------- */
+function fmtTimestamp(iso){
+  return new Date(iso).toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' });
+}
+function updateVersionBar(){
+  const bar = document.getElementById('versionBar');
+  const label = document.getElementById('versionLabel');
+  const prevBtn = document.getElementById('versionPrev');
+  const nextBtn = document.getElementById('versionNext');
+  if(previewVersionIndex === null){
+    bar.style.display = 'none';
+    document.body.classList.remove('preview-mode');
+    return;
+  }
+  bar.style.display = 'flex';
+  document.body.classList.add('preview-mode');
+  const total = versionsLog.length;
+  const v = versionsLog[previewVersionIndex];
+  label.textContent = `Viewing snapshot ${previewVersionIndex+1} of ${total} — ${fmtTimestamp(v.timestamp)} (read-only)`;
+  prevBtn.disabled = previewVersionIndex <= 0;
+  nextBtn.disabled = previewVersionIndex >= total-1;
+}
+function enterVersionPreview(index){
+  if(!versionsLog.length){ setStatus('No versions saved yet — click "Save today\'s snapshot" to create one.'); return; }
+  previewVersionIndex = Math.max(0, Math.min(index, versionsLog.length-1));
+  state = JSON.parse(JSON.stringify(versionsLog[previewVersionIndex].state));
+  renderAllFromState();
+  updateVersionBar();
+}
+function exitVersionPreview(){
+  previewVersionIndex = null;
+  loadState();
+  renderAllFromState();
+  updateVersionBar();
+}
+function restoreCurrentPreviewVersion(){
+  if(previewVersionIndex === null) return;
+  const v = versionsLog[previewVersionIndex];
+  if(!confirm(`Restore the snapshot from ${fmtTimestamp(v.timestamp)}? This replaces your current data with it.`)) return;
+  previewVersionIndex = null; // lift the read-only guard first so saveAll() below actually persists
+  saveAll();
+  updateVersionBar();
+  setStatus('Version restored.');
+}
+
+function renderProjection(){
+  const horizonYears = state.horizonAnos;
+  document.getElementById('horizonVal').textContent = horizonYears + ' anos';
+
+  const groupsState = state.groups.map(g=>({
+    values: g.holdings.map(h=>toQAR(Number(h.value)||0,h.currency)),
+    rets: g.holdings.map(h=>Number(h.ret)||0),
+    aporte: Number(g.aporteMensal)||0
+  }));
+
+  const caixa = caixaTotalQAR();
+  const bens = bensTotalQAR();
+
+  const imoveisState = state.imoveis.map(im=>{
+    const fin = im.fin;
+    return {
+      propertyValue: Number(im.valor)||0,
+      apreciacaoM: (Number(im.apreciacao)||0)/100/12,
+      pmt: imovelParcelaQuitacao(im),
+      loanBal: imovelSaldoAtual(im),
+      c: fin.taxa/100/12
+    };
+  });
+
+  const years=[], totals=[];
+  const totalMonths = horizonYears*12;
+
+  function stepGroup(gs){
+    const groupTotal = gs.values.reduce((s,v)=>s+v,0);
+    for(let i=0;i<gs.values.length;i++){
+      const share = groupTotal>0 ? gs.values[i]/groupTotal : (gs.values.length ? 1/gs.values.length : 0);
+      gs.values[i] = gs.values[i]*(1+gs.rets[i]/100/12) + gs.aporte*share;
+    }
+  }
+
+  for(let month=0; month<=totalMonths; month++){
+    if(month%12===0){
+      years.push(month/12);
+      const groupsSum = groupsState.reduce((s,gs)=>s+gs.values.reduce((a,v)=>a+v,0),0);
+      const imoveisSum = imoveisState.reduce((s,im)=>s+(im.propertyValue-im.loanBal),0);
+      totals.push(caixa + bens + groupsSum + imoveisSum);
+    }
+    if(month<totalMonths){
+      groupsState.forEach(gs=>stepGroup(gs));
+
+      imoveisState.forEach(im=>{
+        im.propertyValue = im.propertyValue*(1+im.apreciacaoM);
+        if(im.loanBal>0 && im.pmt>0){
+          const interest = im.loanBal*im.c;
+          const principal = im.pmt-interest;
+          im.loanBal = Math.max(0, im.loanBal-principal);
+        }
+      });
+    }
+  }
+
+  const labels = years.map(y=>'Year '+y);
+  if(projChart){ projChart.data.labels=labels; projChart.data.datasets[0].data=totals; projChart.update(); }
+  else {
+    projChart = new Chart(document.getElementById('projChart'), {
+      type:'line', data:{labels,datasets:[{data:totals,borderColor:'#3FA6A0',backgroundColor:'rgba(63,166,160,0.08)',borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHitRadius:20,fill:true,tension:0.15}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        // "index"+intersect:false lets you hover/tap anywhere along the line (not just exactly on top of a point) to see the value at that year
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:ctx=>'Projected net worth: '+fmtQAR(ctx.parsed.y)}}},
+        scales:{y:{ticks:{color:'#8B93A0',callback:v=>(v/1000000).toFixed(1)+'M'},grid:{color:'#33404F'}},x:{ticks:{color:'#8B93A0'},grid:{display:false}}}}
+    });
+  }
+}
+
+/* ---------- persistence ---------- */
+// while previewing a past version read-only, none of the save* functions persist anything —
+// this is the safety net behind the visual read-only lock, in case some interaction slips through it
+function saveAll(){
+  if(previewVersionIndex !== null) return;
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(err){ setStatus('Could not save right now.'); }
+  schedulePush();
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state = JSON.parse(raw); }
+  }catch(err){ /* keep defaults */ }
+  if(!Array.isArray(state.bens)) state.bens = [];
+  if(Array.isArray(state.groups)) state.groups.forEach(g=>{ if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0; });
+  if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
+  delete state.apiKeyAlphaVantage; // old Alpha Vantage key doesn't work with the new provider, so it's dropped instead of migrated
+  if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
+  if(typeof state.rateChf !== 'number') state.rateChf = 4.05;
+  if(typeof state.rateGbp !== 'number') state.rateGbp = 4.6;
+  // One-time migration: rateBrl used to mean "1 QAR = X BRL" (inverted convention).
+  // It now means "1 BRL = X QAR", same as the other currencies. If the saved value
+  // predates this change, we invert it once and mark it as migrated.
+  if(typeof state.rateBrl !== 'number') state.rateBrl = 0.719;
+  if(!state._rateBrlMigrated){
+    if(state.rateBrl > 0) state.rateBrl = 1 / state.rateBrl;
+    state._rateBrlMigrated = true;
+  }
+  if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
+  if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
+  if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
+}
+function loadHistory(){
+  try{ const raw = localStorage.getItem(HISTORY_KEY); if(raw) history = JSON.parse(raw); }
+  catch(err){ history = []; }
+}
+function saveHistory(){
+  if(previewVersionIndex !== null) return;
+  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+  catch(err){ setStatus('Could not save the history.'); }
+  schedulePush();
+}
+function loadQuotesLog(){
+  try{
+    const raw = localStorage.getItem(QUOTES_KEY);
+    if(raw){ quotesLog = JSON.parse(raw); }
+  }catch(err){ /* keep defaults */ }
+  if(!quotesLog || typeof quotesLog !== 'object') quotesLog = { tickers:{}, holdings:{} };
+  if(!quotesLog.tickers) quotesLog.tickers = {};
+  if(!quotesLog.holdings) quotesLog.holdings = {};
+}
+function saveQuotesLog(){
+  if(previewVersionIndex !== null) return;
+  try{ localStorage.setItem(QUOTES_KEY, JSON.stringify(quotesLog)); }
+  catch(err){ setStatus('Could not save the quotes.'); }
+  schedulePush();
+}
+function loadAportesLog(){
+  try{
+    const raw = localStorage.getItem(APORTES_KEY);
+    if(raw){ aportesLog = JSON.parse(raw); }
+  }catch(err){ /* keep defaults */ }
+  if(!aportesLog || typeof aportesLog !== 'object') aportesLog = { groups:{} };
+  if(!aportesLog.groups) aportesLog.groups = {};
+}
+function saveAportesLog(){
+  if(previewVersionIndex !== null) return;
+  try{ localStorage.setItem(APORTES_KEY, JSON.stringify(aportesLog)); }
+  catch(err){ setStatus('Could not save the contributions log.'); }
+  schedulePush();
+}
+function loadVersionsLog(){
+  try{
+    const raw = localStorage.getItem(VERSIONS_KEY);
+    if(raw){ versionsLog = JSON.parse(raw); }
+  }catch(err){ /* keep defaults */ }
+  if(!Array.isArray(versionsLog)) versionsLog = [];
+}
+function saveVersionsLog(){
+  if(previewVersionIndex !== null) return;
+  try{ localStorage.setItem(VERSIONS_KEY, JSON.stringify(versionsLog)); }
+  catch(err){ setStatus('Could not save the version history.'); }
+  schedulePush();
+}
+
+/* ---------- cloud sync (optional) ---------- */
+// Leave SUPABASE_URL/SUPABASE_ANON_KEY blank to keep this dashboard 100% local and offline —
+// the whole sync feature no-ops and stays hidden if either is empty. The anon key is safe to
+// expose client-side: it only grants what Supabase's Row Level Security policies allow per user.
+const SUPABASE_URL = 'https://tgsdktyzpjebuhlgxkmx.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRnc2RrdHl6cGplYnVobGd4a214Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM1MTk3NzQsImV4cCI6MjA5OTA5NTc3NH0.8UcmQkCGp0hQx7Fh8mVvRp7l4D7RtV51HolM9U7Ipwc';
+
+let supabaseClient = null;
+let syncUser = null;
+let lastSyncedAt = null; // ISO timestamp of the last remote version we've seen/applied, to detect conflicts
+let pushTimer = null;
+
+function syncEnabled(){ return !!supabaseClient; }
+
+function setSyncStatus(msg){
+  const el = document.getElementById('syncStatus'); if(el) el.textContent = msg;
+}
+
+function updateSyncAuthUI(){
+  const loggedOut = document.getElementById('syncLoggedOut');
+  const loggedIn = document.getElementById('syncLoggedIn');
+  if(!loggedOut || !loggedIn) return;
+  if(syncUser){
+    loggedOut.style.display = 'none';
+    loggedIn.style.display = 'block';
+    document.getElementById('syncEmailLabel').textContent = syncUser.email || '';
+  } else {
+    loggedOut.style.display = 'block';
+    loggedIn.style.display = 'none';
+  }
+}
+
+function initSupabaseSync(){
+  if(!SUPABASE_URL || !SUPABASE_ANON_KEY) return; // fully offline mode — sync stays disabled and hidden
+  const syncSection = document.getElementById('syncSection');
+  if(syncSection) syncSection.style.display = 'block';
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient.auth.onAuthStateChange((_event, session)=>{
+    syncUser = session ? session.user : null;
+    updateSyncAuthUI();
+    if(syncUser) pullFromCloud();
+  });
+  supabaseClient.auth.getSession().then(({data})=>{
+    syncUser = data.session ? data.session.user : null;
+    updateSyncAuthUI();
+    if(syncUser) pullFromCloud();
+  });
+}
+
+// debounced — every local save schedules a push, but the actual network call only fires a few
+// seconds after the last edit, so typing doesn't trigger a request per keystroke
+function schedulePush(){
+  if(!syncEnabled() || !syncUser) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushToCloud, 3000);
+}
+
+async function pushToCloud(){
+  if(!syncEnabled() || !syncUser) return;
+  const nowIso = new Date().toISOString();
+  const payload = { state, history, quotesLog, aportesLog, versionsLog };
+  const { error } = await supabaseClient.from('networth_sync').upsert({ user_id:syncUser.id, payload, updated_at:nowIso });
+  if(!error){ lastSyncedAt = nowIso; setSyncStatus('Synced at '+fmtTimestamp(nowIso)); }
+  else { setSyncStatus('Sync failed: '+error.message); }
+}
+
+async function pullFromCloud(){
+  if(!syncEnabled() || !syncUser) return;
+  setSyncStatus('Checking for cloud data…');
+  const { data, error } = await supabaseClient.from('networth_sync').select('payload, updated_at').eq('user_id', syncUser.id).maybeSingle();
+  if(error){ setSyncStatus('Could not check cloud data: '+error.message); return; }
+  if(!data){ setSyncStatus('No cloud data yet — it will upload after your next change.'); return; }
+  if(lastSyncedAt && data.updated_at <= lastSyncedAt){ setSyncStatus('Up to date (last synced '+fmtTimestamp(lastSyncedAt)+').'); return; }
+  if(!confirm(`Found data synced from another device at ${fmtTimestamp(data.updated_at)}. Load it now? This replaces what you're currently viewing.`)){
+    lastSyncedAt = data.updated_at; // don't ask again for this same remote version until it changes further
+    return;
+  }
+  const p = data.payload || {};
+  if(p.state) state = p.state;
+  if(p.history) history = p.history;
+  if(p.quotesLog) quotesLog = p.quotesLog;
+  if(p.aportesLog) aportesLog = p.aportesLog;
+  if(p.versionsLog) versionsLog = p.versionsLog;
+  saveAll(); saveHistory(); saveQuotesLog(); saveAportesLog(); saveVersionsLog();
+  renderAllFromState();
+  lastSyncedAt = data.updated_at;
+  setSyncStatus('Loaded cloud data from '+fmtTimestamp(data.updated_at));
+}
+function setStatus(msg){
+  const el = document.getElementById('status'); el.textContent = msg;
+  setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 3000);
+}
+function setQuotesStatus(msg){
+  const el = document.getElementById('quotesStatus'); if(!el) return;
+  el.textContent = msg;
+}
+function setRatesStatus(msg){
+  const el = document.getElementById('ratesStatus'); if(!el) return;
+  el.textContent = msg;
+}
+
+/* ---------- automatic exchange rates (optional) ---------- */
+// Two free sources that need no key/signup:
+// 1) fawazahmed0/currency-api (static JSON files via CDN) — tried first.
+// 2) open.er-api.com — used as a fallback if the first one fails (e.g. CDN down).
+const FX_CURRENCIES = ['USD','EUR','CHF','GBP','BRL'];
+const FX_STATE_FIELD = { USD:'rateUsd', EUR:'rateEur', CHF:'rateChf', GBP:'rateGbp', BRL:'rateBrl' };
+async function fetchExchangeRates(){
+  setRatesStatus('Updating exchange rates…');
+  let fallbackRates = null; // cache: only fetches the fallback once, even if several currencies need it
+  let ok = 0, failed = [];
+
+  for(const cur of FX_CURRENCIES){
+    let rate = null;
+    try{
+      const url = `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${cur.toLowerCase()}/qar.json`;
+      const res = await fetch(url);
+      if(res.ok){
+        const json = await res.json();
+        const v = json[cur.toLowerCase()] && json[cur.toLowerCase()].qar;
+        if(typeof v === 'number' && !isNaN(v)) rate = v;
+      }
+    }catch(err){ /* try the fallback source below */ }
+
+    if(rate==null){
+      try{
+        if(!fallbackRates){
+          const res2 = await fetch('https://open.er-api.com/v6/latest/USD');
+          const json2 = await res2.json();
+          if(json2.result==='success') fallbackRates = json2.rates;
+        }
+        if(fallbackRates && fallbackRates.QAR){
+          if(cur==='USD'){ rate = fallbackRates.QAR; }
+          else if(fallbackRates[cur]){ rate = fallbackRates.QAR / fallbackRates[cur]; }
+        }
+      }catch(err){ /* both sources failed for this currency */ }
+    }
+
+    if(rate!=null && rate>0){
+      state[FX_STATE_FIELD[cur]] = rate;
+      const el = document.getElementById(FX_STATE_FIELD[cur]);
+      if(el) el.value = rate;
+      ok++;
+    } else {
+      failed.push(cur);
+    }
+  }
+
+  updateComputed(); saveAll();
+  if(failed.length===0) setRatesStatus(`Exchange rates updated (${ok}/${FX_CURRENCIES.length}) on `+todayStr()+'.');
+  else setRatesStatus(`Updated with warnings — failed for: ${failed.join(', ')}.`);
+}
+
+/* ---------- market quotes (real-time, optional) ---------- */
+// Neither data source reports which currency a price came in — this is just a guess based on
+// the exchange (via the ticker suffix), to make it clear on screen. Always double-check against the official source.
+const CRYPTO_TICKERS = ['BTC','ETH','ADA','SOL','DOT','DOGE','XRP','LTC','BNB','MATIC','AVAX'];
+// CoinGecko identifies each coin by a slug rather than its ticker symbol
+const CRYPTO_COINGECKO_ID = { BTC:'bitcoin', ETH:'ethereum', ADA:'cardano', SOL:'solana', DOT:'polkadot', DOGE:'dogecoin', XRP:'ripple', LTC:'litecoin', BNB:'binancecoin', MATIC:'matic-network', AVAX:'avalanche-2' };
+function isCryptoTicker(ticker){
+  return CRYPTO_TICKERS.includes(ticker.toUpperCase());
+}
+function guessCurrencyForTicker(ticker){
+  const t = ticker.toUpperCase();
+  if(isCryptoTicker(t)) return 'USD'; // we always fetch crypto quotes in USD
+  if(t.endsWith('.L')) return 'GBP';
+  if(t.endsWith('.AS')) return 'EUR';
+  if(t.endsWith('.PA')) return 'EUR';
+  if(t.endsWith('.DEX')) return 'EUR';
+  if(t.endsWith('.DE')) return 'EUR';
+  if(t.endsWith('.MI')) return 'EUR';
+  if(t.endsWith('.SW')) return 'CHF';
+  if(t.indexOf('.')===-1) return 'USD';
+  return '?';
+}
+function getTrackedHoldings(){
+  const list = [];
+  state.groups.forEach(g=>{
+    g.holdings.forEach(h=>{
+      const ticker = (h.ticker||'').trim().toUpperCase();
+      if(ticker) list.push({ holdingId:h.id, groupTitle:g.title||'Group', name:h.name||'(unnamed)', ticker, currency:h.currency, value:Number(h.value)||0 });
+    });
+  });
+  return list;
+}
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function logDailyPoint(arr, point){
+  // arr: array of {date, ...}; replaces today's point if it already exists (avoids duplicates from clicking multiple times in the same day)
+  const idx = arr.findIndex(p=>p.date===point.date);
+  if(idx>=0) arr[idx] = point; else arr.push(point);
+  arr.sort((a,b)=>a.date.localeCompare(b.date));
+  return arr;
+}
+function logMonthlyPoint(arr, point){
+  // arr: array of {month:'YYYY-MM', ...}; replaces this month's point if it already exists (avoids duplicates from clicking multiple times in the same month)
+  const idx = arr.findIndex(p=>p.month===point.month);
+  if(idx>=0) arr[idx] = point; else arr.push(point);
+  arr.sort((a,b)=>a.month.localeCompare(b.month));
+  return arr;
+}
+async function fetchQuotes(){
+  const key = (state.apiKeyFmp||'').trim();
+  const tracked = getTrackedHoldings();
+  if(tracked.length===0){ setQuotesStatus('No asset has a ticker filled in yet.'); return; }
+
+  const uniqueTickers = [...new Set(tracked.map(t=>t.ticker))];
+  const cryptoTickers = uniqueTickers.filter(isCryptoTicker);
+  const stockTickers = uniqueTickers.filter(t=>!isCryptoTicker(t));
+
+  if(cryptoTickers.length===0 && stockTickers.length>0 && !key){ setQuotesStatus('Paste your Financial Modeling Prep key above before updating.'); return; }
+
+  setQuotesStatus('Updating…');
+  const today = todayStr();
+  let ok = 0, failed = [];
+
+  // crypto: CoinGecko, no key needed, every coin fetched in a single request
+  if(cryptoTickers.length>0){
+    try{
+      const ids = cryptoTickers.map(t=>CRYPTO_COINGECKO_ID[t]).filter(Boolean);
+      const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true`;
+      const res = await fetch(url);
+      const json = await res.json();
+      cryptoTickers.forEach(ticker=>{
+        const id = CRYPTO_COINGECKO_ID[ticker];
+        const entry = id && json[id];
+        if(entry && typeof entry.usd==='number'){
+          quotesLog.tickers[ticker] = quotesLog.tickers[ticker] || [];
+          const changePercent = typeof entry.usd_24h_change==='number' ? entry.usd_24h_change : null;
+          logDailyPoint(quotesLog.tickers[ticker], { date:today, price:entry.usd, changePercent });
+          ok++;
+        } else {
+          failed.push(ticker+' (crypto symbol not found on CoinGecko)');
+        }
+      });
+    }catch(err){
+      cryptoTickers.forEach(ticker=>failed.push(ticker+' (connection error)'));
+    }
+  }
+
+  // stocks/ETFs: Financial Modeling Prep. /stable/batch-quote is paid-only (returns 402 on the free plan),
+  // so the free-tier path is one request per ticker via /stable/quote.
+  if(stockTickers.length>0 && !key){
+    stockTickers.forEach(ticker=>failed.push(ticker+' (no Financial Modeling Prep key set)'));
+  } else {
+    for(let i=0; i<stockTickers.length; i++){
+      const ticker = stockTickers[i];
+      try{
+        const url = `https://financialmodelingprep.com/stable/quote?symbol=${encodeURIComponent(ticker)}&apikey=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const q = Array.isArray(json) ? json[0] : null;
+        const price = q ? Number(q.price) : NaN;
+        if(q && !isNaN(price)){
+          quotesLog.tickers[ticker] = quotesLog.tickers[ticker] || [];
+          const changePercent = typeof q.changesPercentage==='number' ? q.changesPercentage
+            : typeof q.changePercentage==='number' ? q.changePercentage : null;
+          logDailyPoint(quotesLog.tickers[ticker], { date:today, price, changePercent });
+          ok++;
+        } else if(!Array.isArray(json) && json && json['Error Message']){
+          failed.push(ticker+' (API error — '+json['Error Message']+')');
+        } else {
+          failed.push(ticker+' (ticker not found)');
+        }
+      }catch(err){
+        failed.push(ticker+' (connection error)');
+      }
+      if(i < stockTickers.length-1) await new Promise(r=>setTimeout(r, 300));
+    }
+  }
+
+  // also logs the current manual value of each tracked holding, on the same day, for comparison
+  tracked.forEach(t=>{
+    quotesLog.holdings[t.holdingId] = quotesLog.holdings[t.holdingId] || [];
+    logDailyPoint(quotesLog.holdings[t.holdingId], { date:today, value:t.value });
+  });
+
+  saveQuotesLog();
+  renderQuotesPanel();
+  if(failed.length===0) setQuotesStatus(`Quotes updated (${ok}/${uniqueTickers.length}) on `+today+'.');
+  else setQuotesStatus(`Updated with warnings: `+failed.join('; '));
+}
+
+function renderQuotesPanel(){
+  const tracked = getTrackedHoldings();
+  const tableEl = document.getElementById('quotesTable');
+  const selectEl = document.getElementById('quoteChartSelect');
+  if(!tableEl || !selectEl) return;
+
+  if(tracked.length===0){
+    tableEl.innerHTML = '<p class="hint">No assets tracked yet — fill in the "Ticker" field of an asset in the Investment groups section.</p>';
+    selectEl.innerHTML = '';
+    if(quoteChart){ quoteChart.destroy(); quoteChart = null; }
+    return;
+  }
+
+  let rows = '<div class="quote-row head"><span>Asset</span><span>Ticker</span><span>Price</span><span>Day change</span><span>Updated</span></div>';
+  tracked.forEach(t=>{
+    const log = quotesLog.tickers[t.ticker] || [];
+    const last = log[log.length-1];
+    const srcCurr = guessCurrencyForTicker(t.ticker);
+    const supportedCurrencies = CURRENCIES;
+    let price = '—';
+    let priceTitle = 'Currency guessed from the ticker\'s exchange — double-check, it may not match what your bank/broker shows.';
+    if(last){
+      if(srcCurr==='?' || !supportedCurrencies.includes(srcCurr)){
+        const label = srcCurr==='?' ? '?' : srcCurr;
+        price = last.price.toLocaleString('en-US',{maximumFractionDigits:2})+' '+label;
+        priceTitle = srcCurr==='?'
+          ? 'Could not identify this ticker\'s source currency. Value shown without conversion.'
+          : `This ticker appears to be quoted in ${srcCurr}, a currency the dashboard doesn't have an exchange rate configured for yet. Value shown without conversion — may not match what your bank/broker shows.`;
+      } else if(srcCurr===t.currency){
+        price = last.price.toLocaleString('en-US',{maximumFractionDigits:2})+' '+t.currency;
+        priceTitle = 'Price in the same currency configured for this asset — no conversion needed.';
+      } else {
+        const converted = convertCurrency(last.price, srcCurr, t.currency);
+        price = converted.toLocaleString('en-US',{maximumFractionDigits:2})+' '+t.currency;
+        priceTitle = `Original quote: ${last.price.toLocaleString('en-US',{maximumFractionDigits:2})} ${srcCurr} (currency guessed from the ticker's exchange). Converted to ${t.currency} using the manual exchange rates at the top of the dashboard — there may be a small difference from the real-time rate your bank/broker uses.`;
+      }
+    }
+    const chg = last && last.changePercent!=null ? last.changePercent.toFixed(2)+'%' : '—';
+    const chgClass = last && last.changePercent!=null ? (last.changePercent<0?'q-down':'q-up') : '';
+    const updated = last ? last.date : '—';
+    rows += `<div class="quote-row"><span>${esc(t.name)} <span style="color:var(--text-muted)">(${esc(t.groupTitle)})</span></span><span>${esc(t.ticker)}</span><span title="${esc(priceTitle)}">${esc(price)}</span><span class="${chgClass}">${chg}</span><span>${updated}</span></div>`;
+  });
+  tableEl.innerHTML = rows;
+
+  const prevSelected = selectEl.value;
+  selectEl.innerHTML = tracked.map(t=>`<option value="${esc(t.holdingId)}">${esc(t.name)} (${esc(t.ticker)})</option>`).join('')
+    + '<option value="__all__">All assets</option>';
+  if(prevSelected==='__all__' || tracked.some(t=>t.holdingId===prevSelected)) selectEl.value = prevSelected;
+
+  renderQuoteChart(selectEl.value || tracked[0].holdingId);
+}
+
+function renderQuoteChart(holdingId){
+  const tracked = getTrackedHoldings();
+  const canvas = document.getElementById('quoteChart');
+
+  // normalizes a series into % change from its first recorded point, so different assets/currencies/scales can be compared side by side
+  function alignTo(labels, field, arr){
+    const map = {}; arr.forEach(p=>map[p.date]=p);
+    const base = arr.length ? arr[0][field] : null;
+    return labels.map(d=>{
+      const p = map[d];
+      if(!p || base==null) return null;
+      return (p[field]-base)/base*100;
+    });
+  }
+
+  let labels, datasets;
+
+  if(holdingId==='__all__'){
+    // overlays every tracked asset's market price on the same chart, so you can compare growth across all of them at once
+    const withData = tracked.filter(t=>(quotesLog.tickers[t.ticker]||[]).length>0);
+    labels = [...new Set(withData.flatMap(t=>quotesLog.tickers[t.ticker].map(p=>p.date)))].sort();
+    datasets = withData.map((t,i)=>({
+      label:t.name+' ('+t.ticker+')', data:alignTo(labels,'price',quotesLog.tickers[t.ticker]||[]),
+      borderColor:PALETTE[i % PALETTE.length], backgroundColor:'transparent', borderWidth:2, pointRadius:2, tension:0.15, spanGaps:true
+    }));
+  } else {
+    const t = tracked.find(x=>x.holdingId===holdingId);
+    if(!t){ if(quoteChart){ quoteChart.destroy(); quoteChart=null; } return; }
+    const priceLog = quotesLog.tickers[t.ticker] || [];
+    const valueLog = quotesLog.holdings[t.holdingId] || [];
+    labels = [...new Set([...priceLog.map(p=>p.date), ...valueLog.map(p=>p.date)])].sort();
+    datasets = [
+      { label:'Market price ('+t.ticker+')', data:alignTo(labels,'price',priceLog), borderColor:'#3FA6A0', backgroundColor:'transparent', borderWidth:2, pointRadius:2, tension:0.15, spanGaps:true },
+      { label:'Your reported value', data:alignTo(labels,'value',valueLog), borderColor:'#C9A227', backgroundColor:'transparent', borderWidth:2, pointRadius:2, tension:0.15, spanGaps:true, borderDash:[5,4] }
+    ];
+  }
+
+  if(labels.length===0){
+    if(quoteChart){ quoteChart.destroy(); quoteChart=null; }
+    return;
+  }
+
+  if(quoteChart){
+    quoteChart.data.labels = labels; quoteChart.data.datasets = datasets; quoteChart.update();
+  } else {
+    quoteChart = new Chart(canvas, {
+      type:'line', data:{labels,datasets},
+      options:{responsive:true,maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:true,labels:{color:'#8B93A0'}}},
+        scales:{y:{ticks:{color:'#8B93A0',callback:v=>v.toFixed(1)+'%'},grid:{color:'#33404F'}},x:{ticks:{color:'#8B93A0'},grid:{display:false}}}}
+    });
+  }
+}
+
+document.getElementById('btnSave').addEventListener('click', ()=>{
+  const { total, caixa, bens, groupTotals, imovelTotals } = computeBreakdown();
+  const today = new Date().toISOString().slice(0,10);
+  const categories = { 'Cash': caixa, 'Personal assets': bens };
+  groupTotals.forEach(g=>{ categories[g.label] = g.value; });
+  imovelTotals.forEach(i=>{ categories[i.label] = i.value; });
+  // per-holding snapshot, so the history chart can drill down into an individual asset's growth later
+  const holdings = {};
+  state.groups.forEach(g=>{
+    g.holdings.forEach(h=>{
+      holdings[h.id] = { groupTitle:g.title||'Group', name:h.name||'(unnamed)', valueQAR: toQAR(Number(h.value)||0, h.currency) };
+    });
+  });
+  const idx = history.findIndex(h=>h.date===today);
+  const entry = {date:today, total, categories, holdings};
+  if(idx>=0) history[idx] = entry; else history.push(entry);
+  history.sort((a,b)=>a.date.localeCompare(b.date));
+  saveHistory();
+  // also logs a full, restorable copy of the entire state — not deduped by day, so every click keeps its own exact timestamp
+  versionsLog.push({ id:uid(), timestamp:new Date().toISOString(), state:JSON.parse(JSON.stringify(state)) });
+  saveVersionsLog();
+  renderHistoryChart(); setStatus('Snapshot saved on '+today);
+});
+document.getElementById('btnLogAportes').addEventListener('click', ()=>{
+  const month = new Date().toISOString().slice(0,7);
+  state.groups.forEach(g=>{
+    aportesLog.groups[g.id] = aportesLog.groups[g.id] || [];
+    logMonthlyPoint(aportesLog.groups[g.id], { month, planned:Number(g.aporteMensal)||0, actual:Number(g.aporteRealizadoDraft)||0, groupTitle:g.title||'Group' });
+  });
+  saveAportesLog(); renderAportesChart(); setStatus('Contributions logged for '+month+'.');
+});
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  if(!confirm('Are you sure you want to erase the entire net worth history? This action cannot be undone.')) return;
+  history = []; saveHistory(); renderHistoryChart(); setStatus('History cleared.');
+});
+
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  const payload = { state, history, quotesLog, aportesLog, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const today = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `patrimonio-backup-${today}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  setStatus('Backup exported.');
+});
+document.getElementById('btnImport').addEventListener('click', ()=>{
+  document.getElementById('fileImport').click();
+});
+document.getElementById('fileImport').addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const payload = JSON.parse(reader.result);
+      if(payload.state){ state = payload.state; }
+      if(payload.history){ history = payload.history; }
+      if(payload.quotesLog){ quotesLog = payload.quotesLog; }
+      if(payload.aportesLog){ aportesLog = payload.aportesLog; }
+      if(!Array.isArray(state.bens)) state.bens = [];
+      if(Array.isArray(state.groups)) state.groups.forEach(g=>{ if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0; });
+      if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
+      delete state.apiKeyAlphaVantage;
+      if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
+      if(typeof state.rateChf !== 'number') state.rateChf = 4.05;
+      if(typeof state.rateGbp !== 'number') state.rateGbp = 4.6;
+      if(typeof state.rateBrl !== 'number') state.rateBrl = 0.719;
+      if(!state._rateBrlMigrated){
+        if(state.rateBrl > 0) state.rateBrl = 1 / state.rateBrl;
+        state._rateBrlMigrated = true;
+      }
+      if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
+      if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
+      if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
+      if(!quotesLog.tickers) quotesLog.tickers = {};
+      if(!quotesLog.holdings) quotesLog.holdings = {};
+      if(!aportesLog || typeof aportesLog !== 'object') aportesLog = { groups:{} };
+      if(!aportesLog.groups) aportesLog.groups = {};
+      saveAll(); saveHistory(); saveQuotesLog(); saveAportesLog();
+      renderAllFromState();
+      setStatus('Backup imported successfully.');
+    }catch(err){
+      setStatus('Invalid file — could not import.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+function bindAll(){
+  bindSimpleField('rateUsd','rateUsd');
+  bindSimpleField('rateBrl','rateBrl');
+  bindSimpleField('rateEur','rateEur');
+  bindSimpleField('rateChf','rateChf');
+  bindSimpleField('rateGbp','rateGbp');
+
+  const horizonEl = document.getElementById('horizon');
+  horizonEl.value = state.horizonAnos;
+  horizonEl.addEventListener('input', ()=>{ state.horizonAnos = parseInt(horizonEl.value); updateComputed(); saveAll(); });
+
+  attachBucketListeners('caixa');
+  attachGroupListeners();
+  attachImovelListeners();
+  attachBucketListeners('bens');
+  attachOrcamentoListeners();
+
+  const apiKeyEl = document.getElementById('apiKeyFmp');
+  apiKeyEl.value = state.apiKeyFmp;
+  apiKeyEl.addEventListener('input', ()=>{ state.apiKeyFmp = apiKeyEl.value; saveAll(); });
+
+  document.getElementById('btnRefreshQuotes').addEventListener('click', ()=>{ fetchQuotes(); });
+  document.getElementById('btnRefreshRates').addEventListener('click', ()=>{ fetchExchangeRates(); });
+  document.getElementById('btnExportPdf').addEventListener('click', ()=>{ window.print(); });
+  document.getElementById('quoteChartSelect').addEventListener('change', (e)=>{ renderQuoteChart(e.target.value); });
+  document.getElementById('historyFilterSelect').addEventListener('change', ()=>{ renderHistoryChart(); });
+  document.getElementById('aportesFilterSelect').addEventListener('change', ()=>{ renderAportesChart(); });
+
+  document.getElementById('btnVersionHistory').addEventListener('click', ()=>{ enterVersionPreview(versionsLog.length-1); });
+  document.getElementById('versionPrev').addEventListener('click', ()=>{ enterVersionPreview(previewVersionIndex-1); });
+  document.getElementById('versionNext').addEventListener('click', ()=>{ enterVersionPreview(previewVersionIndex+1); });
+  document.getElementById('versionRestore').addEventListener('click', restoreCurrentPreviewVersion);
+  document.getElementById('versionExit').addEventListener('click', exitVersionPreview);
+
+  document.getElementById('btnSyncLogin').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    const email = document.getElementById('syncEmail').value.trim();
+    if(!email){ setSyncStatus('Enter your email first.'); return; }
+    setSyncStatus('Sending link…');
+    const { error } = await supabaseClient.auth.signInWithOtp({ email, options:{ emailRedirectTo: window.location.href.split('#')[0] } });
+    setSyncStatus(error ? 'Could not send link: '+error.message : 'Check your email for the sign-in link.');
+  });
+  document.getElementById('btnSyncNow').addEventListener('click', async ()=>{
+    await pullFromCloud();
+    pushToCloud();
+  });
+  document.getElementById('btnSyncLogout').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    await supabaseClient.auth.signOut();
+    setSyncStatus('Logged out.');
+  });
+}
+
+(function init(){
+  loadState();
+  loadHistory();
+  loadQuotesLog();
+  loadAportesLog();
+  loadVersionsLog();
+  renderBucket('caixa');
+  renderGroups();
+  renderImoveis();
+  renderBucket('bens');
+  renderOrcamento();
+  bindAll();
+  updateComputed();
+  renderQuotesPanel();
+  renderAportesChart();
+  initSupabaseSync();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{ /* unsupported context (e.g. file://) — app still works fully offline */ });
+  }
+})();
+</script>
+</body>
+</html>
