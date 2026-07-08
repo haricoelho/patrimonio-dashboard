@@ -1,4 +1,4 @@
-const CACHE_NAME = 'networth-pwa-v1';
+const CACHE_NAME = 'networth-pwa-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -30,20 +30,34 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const req = event.request;
+  const url = new URL(req.url);
   // only handle same-origin GET requests — CoinGecko/FMP/exchange-rate/Supabase calls go straight to the network, untouched
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const network = fetch(event.request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
+  const isDocument = req.mode === 'navigate' || req.destination === 'document';
+
+  if (isDocument) {
+    // network-first for the app's own HTML, so a fresh deploy shows up on the very next load
+    // instead of waiting for a background revalidation to catch up
+    event.respondWith(
+      fetch(req).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         return response;
-      }).catch(() => cached);
-      return cached || network;
-    })
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // cache-first for static assets (fonts, vendor libraries, icons) — these rarely change
+  event.respondWith(
+    caches.match(req).then((cached) => cached || fetch(req).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+      }
+      return response;
+    }))
   );
 });
