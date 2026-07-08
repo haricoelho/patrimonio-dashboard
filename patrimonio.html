@@ -179,14 +179,22 @@
 
   <section class="block print-hide" id="syncSection" style="display:none;">
     <div class="block-head"><span class="block-title">Cloud sync</span></div>
-    <p class="hint">Sign in to sync this dashboard across your devices via a password-free email link. Leave this section alone to keep everything 100% local and offline — nothing here is required.</p>
+    <p class="hint">Sign in to sync this dashboard across your devices via a password-free email code. Leave this section alone to keep everything 100% local and offline — nothing here is required.</p>
     <div id="syncLoggedOut">
       <div class="field" style="max-width:320px;">
         <label>Email</label>
         <input type="email" id="syncEmail" placeholder="you@example.com">
       </div>
       <div class="actions" style="margin-top:10px;">
-        <button class="btn" id="btnSyncLogin">Send magic link</button>
+        <button class="btn" id="btnSyncLogin">Send code</button>
+      </div>
+      <div class="field" style="max-width:160px;margin-top:14px;">
+        <label>6-digit code from the email</label>
+        <input type="text" id="syncOtpCode" placeholder="123456" inputmode="numeric" maxlength="6">
+      </div>
+      <p class="hint">On an installed app icon (Add to Home Screen), typing the code here works reliably. Clicking a link in the email may open a separate Safari tab instead, on iOS.</p>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="btnSyncVerifyCode">Confirm code</button>
       </div>
     </div>
     <div id="syncLoggedIn" style="display:none;">
@@ -1688,9 +1696,18 @@ function bindAll(){
     if(!syncEnabled()) return;
     const email = document.getElementById('syncEmail').value.trim();
     if(!email){ setSyncStatus('Enter your email first.'); return; }
-    setSyncStatus('Sending link…');
+    setSyncStatus('Sending code…');
     const { error } = await supabaseClient.auth.signInWithOtp({ email, options:{ emailRedirectTo: window.location.href.split('#')[0] } });
-    setSyncStatus(error ? 'Could not send link: '+error.message : 'Check your email for the sign-in link.');
+    setSyncStatus(error ? 'Could not send code: '+error.message : 'Check your email for the code (or link).');
+  });
+  document.getElementById('btnSyncVerifyCode').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    const email = document.getElementById('syncEmail').value.trim();
+    const code = document.getElementById('syncOtpCode').value.trim();
+    if(!email || !code){ setSyncStatus('Enter your email and the code first.'); return; }
+    setSyncStatus('Verifying…');
+    const { error } = await supabaseClient.auth.verifyOtp({ email, token:code, type:'email' });
+    setSyncStatus(error ? 'Could not verify: '+error.message : 'Signed in!');
   });
   document.getElementById('btnSyncNow').addEventListener('click', async ()=>{
     await pullFromCloud();
