@@ -1248,10 +1248,6 @@ async function pullFromCloud(){
   if(error){ setSyncStatus('Could not check cloud data: '+error.message); return; }
   if(!data){ setSyncStatus('No cloud data yet — it will upload after your next change.'); return; }
   if(lastSyncedAt && data.updated_at <= lastSyncedAt){ setSyncStatus('Up to date (last synced '+fmtTimestamp(lastSyncedAt)+').'); return; }
-  if(!confirm(`Found data synced from another device at ${fmtTimestamp(data.updated_at)}. Load it now? This replaces what you're currently viewing.`)){
-    lastSyncedAt = data.updated_at; // don't ask again for this same remote version until it changes further
-    return;
-  }
   const p = data.payload || {};
   if(p.state) state = p.state;
   if(p.history) history = p.history;
