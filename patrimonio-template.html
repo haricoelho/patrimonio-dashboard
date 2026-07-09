@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Net Worth Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F1720">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Net Worth">
 <style>
   @font-face{font-family:'Fraunces';font-style:normal;font-weight:400 600;font-display:swap;src:url('vendor/fonts/fraunces-latin.woff2') format('woff2');}
   @font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url('vendor/fonts/ibmplexsans-latin.woff2') format('woff2');}
@@ -171,6 +177,36 @@
     <span class="status" id="ratesStatus"></span>
   </div>
 
+  <section class="block print-hide" id="syncSection" style="display:none;">
+    <div class="block-head"><span class="block-title">Cloud sync</span></div>
+    <p class="hint">Sign in to sync this dashboard across your devices via a password-free email code. Leave this section alone to keep everything 100% local and offline — nothing here is required.</p>
+    <div id="syncLoggedOut">
+      <div class="field" style="max-width:320px;">
+        <label>Email</label>
+        <input type="email" id="syncEmail" placeholder="you@example.com">
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="btnSyncLogin">Send code</button>
+      </div>
+      <div class="field" style="max-width:160px;margin-top:14px;">
+        <label>Code from the email</label>
+        <input type="text" id="syncOtpCode" placeholder="123456" inputmode="numeric" maxlength="10">
+      </div>
+      <p class="hint">On an installed app icon (Add to Home Screen), typing the code here works reliably. Clicking a link in the email may open a separate Safari tab instead, on iOS.</p>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="btnSyncVerifyCode">Confirm code</button>
+      </div>
+    </div>
+    <div id="syncLoggedIn" style="display:none;">
+      <p>Signed in as <strong id="syncEmailLabel"></strong></p>
+      <div class="actions">
+        <button class="btn" id="btnSyncNow">Sync now</button>
+        <button class="btn" id="btnSyncLogout">Log out</button>
+      </div>
+    </div>
+    <span class="status" id="syncStatus"></span>
+  </section>
+
   <section class="block">
     <div class="block-head"><span class="block-title">Cash</span><span class="block-subtotal" id="sub-caixa"></span></div>
     <div id="caixa-list"></div>
@@ -299,6 +335,7 @@
 </div>
 
 <script src="vendor/chart.umd.js"></script>
+<script src="vendor/supabase.umd.js"></script>
 <script>
 const PALETTE = ['#3FA6A0','#C9A227','#5FA8D3','#B08FD6','#C46A5A','#7FBF6A','#E08E45','#6A8CC4'];
 const STORAGE_KEY = 'networth_state_v3';
@@ -1042,6 +1079,7 @@ function saveAll(){
   if(previewVersionIndex !== null) return;
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch(err){ setStatus('Could not save right now.'); }
+  schedulePush();
 }
 function loadState(){
   try{
@@ -1075,6 +1113,7 @@ function saveHistory(){
   if(previewVersionIndex !== null) return;
   try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
   catch(err){ setStatus('Could not save the history.'); }
+  schedulePush();
 }
 function loadQuotesLog(){
   try{
@@ -1089,6 +1128,7 @@ function saveQuotesLog(){
   if(previewVersionIndex !== null) return;
   try{ localStorage.setItem(QUOTES_KEY, JSON.stringify(quotesLog)); }
   catch(err){ setStatus('Could not save the quotes.'); }
+  schedulePush();
 }
 function loadAportesLog(){
   try{
@@ -1102,6 +1142,7 @@ function saveAportesLog(){
   if(previewVersionIndex !== null) return;
   try{ localStorage.setItem(APORTES_KEY, JSON.stringify(aportesLog)); }
   catch(err){ setStatus('Could not save the contributions log.'); }
+  schedulePush();
 }
 function loadVersionsLog(){
   try{
@@ -1114,6 +1155,92 @@ function saveVersionsLog(){
   if(previewVersionIndex !== null) return;
   try{ localStorage.setItem(VERSIONS_KEY, JSON.stringify(versionsLog)); }
   catch(err){ setStatus('Could not save the version history.'); }
+  schedulePush();
+}
+
+/* ---------- cloud sync (optional) ---------- */
+// Leave SUPABASE_URL/SUPABASE_ANON_KEY blank to keep this dashboard 100% local and offline —
+// the whole sync feature no-ops and stays hidden if either is empty. The anon key is safe to
+// expose client-side: it only grants what Supabase's Row Level Security policies allow per user.
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+
+let supabaseClient = null;
+let syncUser = null;
+let lastSyncedAt = null; // ISO timestamp of the last remote version we've seen/applied, to detect conflicts
+let pushTimer = null;
+
+function syncEnabled(){ return !!supabaseClient; }
+
+function setSyncStatus(msg){
+  const el = document.getElementById('syncStatus'); if(el) el.textContent = msg;
+}
+
+function updateSyncAuthUI(){
+  const loggedOut = document.getElementById('syncLoggedOut');
+  const loggedIn = document.getElementById('syncLoggedIn');
+  if(!loggedOut || !loggedIn) return;
+  if(syncUser){
+    loggedOut.style.display = 'none';
+    loggedIn.style.display = 'block';
+    document.getElementById('syncEmailLabel').textContent = syncUser.email || '';
+  } else {
+    loggedOut.style.display = 'block';
+    loggedIn.style.display = 'none';
+  }
+}
+
+function initSupabaseSync(){
+  if(!SUPABASE_URL || !SUPABASE_ANON_KEY) return; // fully offline mode — sync stays disabled and hidden
+  const syncSection = document.getElementById('syncSection');
+  if(syncSection) syncSection.style.display = 'block';
+  supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient.auth.onAuthStateChange((_event, session)=>{
+    syncUser = session ? session.user : null;
+    updateSyncAuthUI();
+    if(syncUser) pullFromCloud();
+  });
+  supabaseClient.auth.getSession().then(({data})=>{
+    syncUser = data.session ? data.session.user : null;
+    updateSyncAuthUI();
+    if(syncUser) pullFromCloud();
+  });
+}
+
+// debounced — every local save schedules a push, but the actual network call only fires a few
+// seconds after the last edit, so typing doesn't trigger a request per keystroke
+function schedulePush(){
+  if(!syncEnabled() || !syncUser) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushToCloud, 3000);
+}
+
+async function pushToCloud(){
+  if(!syncEnabled() || !syncUser) return;
+  const nowIso = new Date().toISOString();
+  const payload = { state, history, quotesLog, aportesLog, versionsLog };
+  const { error } = await supabaseClient.from('networth_sync').upsert({ user_id:syncUser.id, payload, updated_at:nowIso });
+  if(!error){ lastSyncedAt = nowIso; setSyncStatus('Synced at '+fmtTimestamp(nowIso)); }
+  else { setSyncStatus('Sync failed: '+error.message); }
+}
+
+async function pullFromCloud(){
+  if(!syncEnabled() || !syncUser) return;
+  setSyncStatus('Checking for cloud data…');
+  const { data, error } = await supabaseClient.from('networth_sync').select('payload, updated_at').eq('user_id', syncUser.id).maybeSingle();
+  if(error){ setSyncStatus('Could not check cloud data: '+error.message); return; }
+  if(!data){ setSyncStatus('No cloud data yet — it will upload after your next change.'); return; }
+  if(lastSyncedAt && data.updated_at <= lastSyncedAt){ setSyncStatus('Up to date (last synced '+fmtTimestamp(lastSyncedAt)+').'); return; }
+  const p = data.payload || {};
+  if(p.state) state = p.state;
+  if(p.history) history = p.history;
+  if(p.quotesLog) quotesLog = p.quotesLog;
+  if(p.aportesLog) aportesLog = p.aportesLog;
+  if(p.versionsLog) versionsLog = p.versionsLog;
+  saveAll(); saveHistory(); saveQuotesLog(); saveAportesLog(); saveVersionsLog();
+  renderAllFromState();
+  lastSyncedAt = data.updated_at;
+  setSyncStatus('Loaded cloud data from '+fmtTimestamp(data.updated_at));
 }
 function setStatus(msg){
   const el = document.getElementById('status'); el.textContent = msg;
@@ -1539,6 +1666,33 @@ function bindAll(){
   document.getElementById('versionNext').addEventListener('click', ()=>{ enterVersionPreview(previewVersionIndex+1); });
   document.getElementById('versionRestore').addEventListener('click', restoreCurrentPreviewVersion);
   document.getElementById('versionExit').addEventListener('click', exitVersionPreview);
+
+  document.getElementById('btnSyncLogin').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    const email = document.getElementById('syncEmail').value.trim();
+    if(!email){ setSyncStatus('Enter your email first.'); return; }
+    setSyncStatus('Sending code…');
+    const { error } = await supabaseClient.auth.signInWithOtp({ email, options:{ emailRedirectTo: window.location.href.split('#')[0] } });
+    setSyncStatus(error ? 'Could not send code: '+error.message : 'Check your email for the code (or link).');
+  });
+  document.getElementById('btnSyncVerifyCode').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    const email = document.getElementById('syncEmail').value.trim();
+    const code = document.getElementById('syncOtpCode').value.trim();
+    if(!email || !code){ setSyncStatus('Enter your email and the code first.'); return; }
+    setSyncStatus('Verifying…');
+    const { error } = await supabaseClient.auth.verifyOtp({ email, token:code, type:'email' });
+    setSyncStatus(error ? 'Could not verify: '+error.message : 'Signed in!');
+  });
+  document.getElementById('btnSyncNow').addEventListener('click', async ()=>{
+    await pullFromCloud();
+    pushToCloud();
+  });
+  document.getElementById('btnSyncLogout').addEventListener('click', async ()=>{
+    if(!syncEnabled()) return;
+    await supabaseClient.auth.signOut();
+    setSyncStatus('Logged out.');
+  });
 }
 
 (function init(){
@@ -1556,6 +1710,10 @@ function bindAll(){
   updateComputed();
   renderQuotesPanel();
   renderAportesChart();
+  initSupabaseSync();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{ /* unsupported context (e.g. file://) — app still works fully offline */ });
+  }
 })();
 </script>
 </body>
