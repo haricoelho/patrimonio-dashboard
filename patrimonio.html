@@ -270,6 +270,7 @@
       </div>
       <div class="chart-card">
         <h3>Actual net worth history</h3>
+        <p class="hint">On "Total (all assets)", a dashed line shows the next 2 years projected from today, so you can check whether actual growth is tracking the plan.</p>
         <select id="historyFilterSelect" class="chart-select" style="margin-bottom:10px;"></select>
         <div class="chart-box"><canvas id="historyChart"></canvas></div>
       </div>
@@ -894,27 +895,56 @@ function renderHistoryChart(){
   selectEl.value = [...selectEl.options].some(o=>o.value===prevSelected) ? prevSelected : 'total';
 
   const filter = selectEl.value;
-  const labels = history.map(h=>h.date);
-  const data = history.map(h=>{
-    if(filter==='total') return h.total;
-    if(filter.startsWith('cat:')){
+  const todayIso = todayStr();
+
+  const actualByDate = {};
+  history.forEach(h=>{
+    let v;
+    if(filter==='total') v = h.total;
+    else if(filter.startsWith('cat:')){
       const label = decodeURIComponent(filter.slice(4));
-      return (h.categories && typeof h.categories[label]==='number') ? h.categories[label] : null;
-    }
-    if(filter.startsWith('holding:')){
+      v = (h.categories && typeof h.categories[label]==='number') ? h.categories[label] : null;
+    } else if(filter.startsWith('holding:')){
       const id = filter.slice(8);
-      return (h.holdings && h.holdings[id] && typeof h.holdings[id].valueQAR==='number') ? h.holdings[id].valueQAR : null;
-    }
-    return h.total;
+      v = (h.holdings && h.holdings[id] && typeof h.holdings[id].valueQAR==='number') ? h.holdings[id].valueQAR : null;
+    } else v = h.total;
+    if(v!=null) actualByDate[h.date] = v;
   });
 
-  if(historyChart){ historyChart.data.labels=labels; historyChart.data.datasets[0].data=data; historyChart.update(); }
+  // overlays the near-term projection (capped at 2 years, monthly steps) onto the "Total" view, anchored
+  // to today's live total so the projected line visually continues from where the actual line ends
+  const projectedByDate = {};
+  if(filter==='total'){
+    const liveTotal = computeBreakdown().total;
+    actualByDate[todayIso] = liveTotal;
+    projectedByDate[todayIso] = liveTotal;
+    const cappedYears = Math.min(state.horizonAnos, 2);
+    const { yearOffsets, totals } = computeProjectionTotals(cappedYears, 1);
+    yearOffsets.forEach((y,i)=>{
+      const d = new Date();
+      d.setMonth(d.getMonth() + Math.round(y*12));
+      projectedByDate[d.toISOString().slice(0,10)] = totals[i];
+    });
+  }
+
+  const labels = [...new Set([...Object.keys(actualByDate), ...Object.keys(projectedByDate)])].sort();
+  const actualData = labels.map(d => d in actualByDate ? actualByDate[d] : null);
+  const projectedData = labels.map(d => d in projectedByDate ? projectedByDate[d] : null);
+
+  const datasets = [
+    { label:'Actual', data:actualData, borderColor:'#C9A227', backgroundColor:'rgba(201,162,39,0.08)', borderWidth:2, pointRadius:3, pointBackgroundColor:'#C9A227', fill:true, tension:0.2, spanGaps:true }
+  ];
+  if(filter==='total'){
+    datasets.push({ label:'Projected (next 2 years)', data:projectedData, borderColor:'#3FA6A0', backgroundColor:'transparent', borderWidth:2, borderDash:[6,4], pointRadius:0, pointHoverRadius:4, fill:false, tension:0.15, spanGaps:true });
+  }
+
+  if(historyChart){ historyChart.data.labels=labels; historyChart.data.datasets=datasets; historyChart.update(); }
   else {
     historyChart = new Chart(document.getElementById('historyChart'), {
-      type:'line', data:{labels,datasets:[{data,borderColor:'#C9A227',backgroundColor:'rgba(201,162,39,0.08)',borderWidth:2,pointRadius:3,pointBackgroundColor:'#C9A227',fill:true,tension:0.2,spanGaps:true}]},
+      type:'line', data:{labels,datasets},
       options:{responsive:true,maintainAspectRatio:false,
         interaction:{mode:'index',intersect:false},
-        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtQAR(ctx.parsed.y)}}},
+        plugins:{legend:{display:filter==='total',labels:{color:'#8B93A0'}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+fmtQAR(ctx.parsed.y)}}},
         scales:{y:{ticks:{color:'#8B93A0',callback:v=>v.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})},grid:{color:'#33404F'}},x:{ticks:{color:'#8B93A0'},grid:{display:false}}}}
     });
   }
@@ -1026,10 +1056,10 @@ function restoreCurrentPreviewVersion(){
   setStatus('Version restored.');
 }
 
-function renderProjection(){
-  const horizonYears = state.horizonAnos;
-  document.getElementById('horizonVal').textContent = horizonYears + ' anos';
-
+// simulates net worth forward from today's live state; samples a point every `stepMonths` months, up to `horizonYears`
+// returns { yearOffsets, totals } — yearOffsets are fractional years from today (e.g. 0, 1, 2, ... or 0, 0.25, 0.5 for monthly steps)
+function computeProjectionTotals(horizonYears, stepMonths){
+  stepMonths = stepMonths || 12;
   const groupsState = state.groups.map(g=>({
     values: g.holdings.map(h=>toQAR(Number(h.value)||0,h.currency)),
     rets: g.holdings.map(h=>Number(h.ret)||0),
@@ -1050,7 +1080,7 @@ function renderProjection(){
     };
   });
 
-  const years=[], totals=[];
+  const yearOffsets=[], totals=[];
   const totalMonths = horizonYears*12;
 
   function stepGroup(gs){
@@ -1062,8 +1092,8 @@ function renderProjection(){
   }
 
   for(let month=0; month<=totalMonths; month++){
-    if(month%12===0){
-      years.push(month/12);
+    if(month%stepMonths===0){
+      yearOffsets.push(month/12);
       const groupsSum = groupsState.reduce((s,gs)=>s+gs.values.reduce((a,v)=>a+v,0),0);
       const imoveisSum = imoveisState.reduce((s,im)=>s+(im.propertyValue-im.loanBal),0);
       totals.push(caixa + bens + groupsSum + imoveisSum);
@@ -1081,8 +1111,15 @@ function renderProjection(){
       });
     }
   }
+  return { yearOffsets, totals };
+}
 
-  const labels = years.map(y=>'Year '+y);
+function renderProjection(){
+  const horizonYears = state.horizonAnos;
+  document.getElementById('horizonVal').textContent = horizonYears + ' anos';
+
+  const { yearOffsets, totals } = computeProjectionTotals(horizonYears, 12);
+  const labels = yearOffsets.map(y=>'Year '+y);
   if(projChart){ projChart.data.labels=labels; projChart.data.datasets[0].data=totals; projChart.update(); }
   else {
     projChart = new Chart(document.getElementById('projChart'), {
