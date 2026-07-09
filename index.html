@@ -54,10 +54,14 @@
   .card-head input.subtitle-input:focus{outline:none;border-bottom-color:var(--gold);}
   .card-remove{background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;line-height:1;padding:2px 4px;flex-shrink:0;}
   .card-remove:hover{color:var(--neg);}
+  .card-move{background:transparent;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;line-height:1;padding:4px;flex-shrink:0;}
+  .card-move:hover{color:var(--gold);}
+  .card-move:disabled{opacity:0.3;cursor:default;}
+  .card-move:disabled:hover{color:var(--text-muted);}
   .card-subtotal{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--text);white-space:nowrap;flex-shrink:0;}
 
   .holdings{padding-left:0;}
-  .holding-row{display:grid;grid-template-columns:1fr 70px 64px 110px 78px 26px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--hairline);}
+  .holding-row{display:grid;grid-template-columns:1fr 70px 64px 110px 78px 90px 26px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--hairline);}
   .holding-row:last-child{border-bottom:none;}
   .holding-row input, .holding-row select{
     background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);
@@ -76,6 +80,7 @@
   .aporte-line input{width:100px;background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:3px 4px;text-align:right;}
 
   .caixa-row{display:grid;grid-template-columns:1fr 78px 130px 26px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--hairline);}
+  .caixa-row.reorderable{grid-template-columns:1fr 78px 130px 22px 22px 26px;}
   .caixa-row:last-child{border-bottom:none;}
   .caixa-row input, .caixa-row select{
     background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);
@@ -87,6 +92,7 @@
 
   .imovel-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 28px;}
   @media (max-width:600px){.imovel-grid{grid-template-columns:1fr;}}
+  @media (max-width:600px){.holdings{overflow-x:auto;}.holding-row{min-width:560px;}}
   .field{margin-bottom:4px;}
   .field label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;font-family:'IBM Plex Mono',monospace;}
   .field input{width:100%;background:var(--panel-2);border:1px solid var(--hairline);border-radius:6px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:14px;padding:8px 10px;}
@@ -215,9 +221,16 @@
 
   <section class="block">
     <div class="block-head"><span class="block-title">Investment groups</span></div>
-    <p class="hint">Each group represents an institution/strategy (e.g. a broker). Add as many as you need.</p>
+    <p class="hint">Each group represents an institution/strategy (e.g. a broker). Add as many as you need. Tag each asset with a "Bucket" (e.g. Growth, Liquidity) to see totals by strategy regardless of which institution holds them.</p>
+    <datalist id="bucketOptions"></datalist>
     <div id="groups-list"></div>
     <button class="add-card" id="btnAddGroup">+ add investment group</button>
+    <div class="chart-card" style="margin-top:24px;">
+      <h3>Investment allocation by bucket</h3>
+      <p class="hint">Only counts assets inside investment groups (not cash, properties, or personal assets). Assets without a bucket tag show up as "Unassigned".</p>
+      <div class="chart-box"><canvas id="bucketChart"></canvas></div>
+      <div class="legend" id="bucketLegend"></div>
+    </div>
   </section>
 
   <section class="block">
@@ -346,6 +359,15 @@ const APORTES_KEY = 'networth_aportes_v1';
 const VERSIONS_KEY = 'networth_versions_v1';
 
 function uid(){ return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+// moves the item with the given id one slot up (delta -1) or down (delta 1) within array; no-ops at the boundaries
+function moveArrayItem(array, id, delta){
+  const idx = array.findIndex(x=>x.id===id);
+  if(idx<0) return;
+  const newIdx = idx+delta;
+  if(newIdx<0 || newIdx>=array.length) return;
+  const [item] = array.splice(idx,1);
+  array.splice(newIdx,0,item);
+}
 
 // Escapes values before inserting them into innerHTML — prevents the screen from breaking with empty/undefined
 // fields (e.g. an old imported backup) and prevents typed text from becoming executable HTML/script.
@@ -412,7 +434,7 @@ let aportesLog = { groups:{} };
 // created every time "Save today's snapshot" is clicked — lets you browse/restore a full point-in-time copy of everything, not just totals
 let versionsLog = [];
 let previewVersionIndex = null; // null = showing live data; otherwise index into versionsLog being previewed read-only
-let donutChart, historyChart, projChart, quoteChart, aportesChart;
+let donutChart, historyChart, projChart, quoteChart, aportesChart, bucketChart;
 
 function fmtQAR(n){ const s = n<0?'-':''; return s+'QAR '+Math.round(Math.abs(n)).toLocaleString('en-US'); }
 function toQAR(v,cur){
@@ -489,21 +511,26 @@ function imovelEquity(im){
 // Cash and Personal assets have exactly the same structure (name + currency + value),
 // so they share the same rendering and the same listeners, parameterized by config.
 const BUCKET_CONFIGS = {
-  caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account' },
-  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset' }
+  caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
+  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true }
 };
 function renderBucket(key){
   const cfg = BUCKET_CONFIGS[key];
   const container = document.getElementById(cfg.containerId);
   container.innerHTML = '';
-  state[cfg.arrayKey].forEach(item=>{
+  state[cfg.arrayKey].forEach((item,idx)=>{
     const row = document.createElement('div');
-    row.className='caixa-row';
+    row.className = cfg.reorderable ? 'caixa-row reorderable' : 'caixa-row';
     row.dataset.id=item.id;
+    const moveButtons = cfg.reorderable ? `
+      <button class="card-move" data-action="move-up" aria-label="Move up" ${idx===0?'disabled':''}>▲</button>
+      <button class="card-move" data-action="move-down" aria-label="Move down" ${idx===state[cfg.arrayKey].length-1?'disabled':''}>▼</button>
+    ` : '';
     row.innerHTML = `
       <input type="text" data-field="name" value="${esc(item.name)}" placeholder="${cfg.namePlaceholder}">
       <select data-field="currency">${currencyOptions(item.currency)}</select>
       <input class="c-value" type="number" data-field="value" value="${item.value}" step="100">
+      ${moveButtons}
       <button class="h-remove" data-action="remove" aria-label="${cfg.removeLabel}">×</button>
     `;
     container.appendChild(row);
@@ -526,6 +553,18 @@ function attachBucketListeners(key){
       if(!confirm(`Remove "${(item&&item.name)||'unnamed'}"?`)) return;
       state[cfg.arrayKey] = state[cfg.arrayKey].filter(x=>x.id!==row.dataset.id);
       renderBucket(key); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-up'){
+      const row = e.target.closest('.caixa-row');
+      moveArrayItem(state[cfg.arrayKey], row.dataset.id, -1);
+      renderBucket(key); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-down'){
+      const row = e.target.closest('.caixa-row');
+      moveArrayItem(state[cfg.arrayKey], row.dataset.id, 1);
+      renderBucket(key); updateComputed(); saveAll();
     }
   });
   document.getElementById(cfg.addBtnId).addEventListener('click', ()=>{
@@ -547,6 +586,7 @@ function renderHoldingsInto(container, groupId, holdings){
       <select data-field="currency">${currencyOptions(h.currency)}</select>
       <input class="h-value" type="number" data-field="value" value="${h.value}" step="100">
       <input class="h-ret" type="number" data-field="ret" value="${h.ret}" step="0.1">
+      <input type="text" data-field="bucket" value="${esc(h.bucket||'')}" placeholder="Bucket" list="bucketOptions" title="Tag this asset with a strategy (e.g. Growth, Liquidity) — lets you see totals by strategy across institutions.">
       <button class="h-remove" data-action="remove" aria-label="Remove asset">×</button>
     `;
     container.appendChild(row);
@@ -556,7 +596,7 @@ function renderHoldingsInto(container, groupId, holdings){
 function renderGroups(){
   const container = document.getElementById('groups-list');
   container.innerHTML = '';
-  state.groups.forEach(g=>{
+  state.groups.forEach((g,idx)=>{
     const card = document.createElement('div');
     card.className='card';
     card.dataset.id=g.id;
@@ -564,6 +604,8 @@ function renderGroups(){
       <div class="card-head">
         <input class="title-input" data-gfield="title" value="${esc(g.title)}" placeholder="Group name">
         <span class="card-subtotal" data-role="subtotal"></span>
+        <button class="card-move" data-action="move-up" aria-label="Move group up" ${idx===0?'disabled':''}>▲</button>
+        <button class="card-move" data-action="move-down" aria-label="Move group down" ${idx===state.groups.length-1?'disabled':''}>▼</button>
         <button class="card-remove" data-action="remove-group" aria-label="Remove group">×</button>
       </div>
       <input class="subtitle-input" data-gfield="subtitle" value="${esc(g.subtitle)}" placeholder="Institution / description (optional)">
@@ -612,8 +654,18 @@ function attachGroupListeners(){
       renderGroups(); updateComputed(); saveAll();
       return;
     }
+    if(e.target.dataset.action==='move-up'){
+      moveArrayItem(state.groups, g.id, -1);
+      renderGroups(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-down'){
+      moveArrayItem(state.groups, g.id, 1);
+      renderGroups(); saveAll();
+      return;
+    }
     if(e.target.dataset.action==='add-holding'){
-      g.holdings.push({ id:uid(), name:'', ticker:'', currency:'USD', value:0, ret:5 });
+      g.holdings.push({ id:uid(), name:'', ticker:'', currency:'USD', value:0, ret:5, bucket:'' });
       renderHoldingsInto(card.querySelector('[data-role="holdings"]'), g.id, g.holdings);
       updateAporteWarning(card, g);
       updateComputed(); saveAll();
@@ -635,17 +687,59 @@ function attachGroupListeners(){
   });
 }
 
+// refreshes the <datalist> so bucket names already used elsewhere show up as autocomplete suggestions
+function renderBucketOptionsDatalist(){
+  const datalist = document.getElementById('bucketOptions');
+  if(!datalist) return;
+  const names = new Set();
+  state.groups.forEach(g=>g.holdings.forEach(h=>{ const b=(h.bucket||'').trim(); if(b) names.add(b); }));
+  datalist.innerHTML = [...names].map(n=>`<option value="${esc(n)}">`).join('');
+}
+
+// sums every investment holding's QAR value by its bucket tag; untagged assets fall into "Unassigned"
+function computeBucketBreakdown(){
+  const byBucket = {};
+  state.groups.forEach(g=>g.holdings.forEach(h=>{
+    const bucket = (h.bucket||'').trim() || 'Unassigned';
+    byBucket[bucket] = (byBucket[bucket]||0) + toQAR(Number(h.value)||0, h.currency);
+  }));
+  return byBucket;
+}
+
+function renderBucketChart(){
+  const canvas = document.getElementById('bucketChart');
+  if(!canvas) return;
+  const byBucket = computeBucketBreakdown();
+  const entries = Object.entries(byBucket).filter(([,v])=>v>0);
+  const labels = entries.map(([k])=>k);
+  const data = entries.map(([,v])=>v);
+  const colors = labels.map((l,i)=> l==='Unassigned' ? '#8B93A0' : PALETTE[i % PALETTE.length]);
+
+  if(bucketChart){
+    bucketChart.data.labels=labels; bucketChart.data.datasets[0].data=data; bucketChart.data.datasets[0].backgroundColor=colors; bucketChart.update();
+  } else {
+    bucketChart = new Chart(canvas, {
+      type:'doughnut', data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'#1B2530'}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.label+': '+fmtQAR(ctx.parsed)}}}}
+    });
+  }
+  const legendEl = document.getElementById('bucketLegend');
+  if(legendEl) legendEl.innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${esc(l)}: ${fmtQAR(data[i])}</span>`).join('');
+}
+
 /* ---------- render: imoveis ---------- */
 function renderImoveis(){
   const container = document.getElementById('imoveis-list');
   container.innerHTML = '';
-  state.imoveis.forEach(im=>{
+  state.imoveis.forEach((im,idx)=>{
     const card = document.createElement('div');
     card.className='card';
     card.dataset.id=im.id;
     card.innerHTML = `
       <div class="card-head">
         <input class="title-input" data-ifield="nome" value="${esc(im.nome)}" placeholder="Property name">
+        <button class="card-move" data-action="move-up" aria-label="Move property up" ${idx===0?'disabled':''}>▲</button>
+        <button class="card-move" data-action="move-down" aria-label="Move property down" ${idx===state.imoveis.length-1?'disabled':''}>▼</button>
         <button class="card-remove" data-action="remove-imovel" aria-label="Remove property">×</button>
       </div>
       <div class="imovel-grid">
@@ -707,11 +801,21 @@ function attachImovelListeners(){
     }
   });
   container.addEventListener('click', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
     if(e.target.dataset.action==='remove-imovel'){
-      const card = e.target.closest('.card'); if(!card) return;
       const im = state.imoveis.find(x=>x.id===card.dataset.id);
       if(!confirm(`Remove the property "${(im&&im.nome)||'unnamed'}"?`)) return;
       state.imoveis = state.imoveis.filter(x=>x.id!==card.dataset.id);
+      renderImoveis(); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-up'){
+      moveArrayItem(state.imoveis, card.dataset.id, -1);
+      renderImoveis(); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-down'){
+      moveArrayItem(state.imoveis, card.dataset.id, 1);
       renderImoveis(); updateComputed(); saveAll();
     }
   });
@@ -803,6 +907,8 @@ function computeBreakdown(){
 function updateComputed(){
   document.getElementById('sub-caixa').textContent = fmtQAR(caixaTotalQAR());
   document.getElementById('sub-bens').textContent = fmtQAR(bensTotalQAR());
+  renderBucketOptionsDatalist();
+  renderBucketChart();
 
   document.querySelectorAll('#groups-list .card').forEach(card=>{
     const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
@@ -1149,7 +1255,10 @@ function loadState(){
     if(raw){ state = JSON.parse(raw); }
   }catch(err){ /* keep defaults */ }
   if(!Array.isArray(state.bens)) state.bens = [];
-  if(Array.isArray(state.groups)) state.groups.forEach(g=>{ if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0; });
+  if(Array.isArray(state.groups)) state.groups.forEach(g=>{
+    if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
+    if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
+  });
   if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
   delete state.apiKeyAlphaVantage; // old Alpha Vantage key doesn't work with the new provider, so it's dropped instead of migrated
   if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
@@ -1666,7 +1775,10 @@ document.getElementById('fileImport').addEventListener('change', (e)=>{
       if(payload.quotesLog){ quotesLog = payload.quotesLog; }
       if(payload.aportesLog){ aportesLog = payload.aportesLog; }
       if(!Array.isArray(state.bens)) state.bens = [];
-      if(Array.isArray(state.groups)) state.groups.forEach(g=>{ if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0; });
+      if(Array.isArray(state.groups)) state.groups.forEach(g=>{
+    if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
+    if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
+  });
       if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
       delete state.apiKeyAlphaVantage;
       if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
