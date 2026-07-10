@@ -1228,6 +1228,7 @@ function enterVersionPreview(index){
   if(!versionsLog.length){ setStatus('No versions saved yet — click "Save today\'s snapshot" to create one.'); return; }
   previewVersionIndex = Math.max(0, Math.min(index, versionsLog.length-1));
   state = JSON.parse(JSON.stringify(versionsLog[previewVersionIndex].state));
+  migrateState();
   renderAllFromState();
   updateVersionBar();
 }
@@ -1443,11 +1444,10 @@ function saveAll(){
   catch(err){ setStatus('Could not save right now.'); }
   schedulePush();
 }
-function loadState(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if(raw){ state = JSON.parse(raw); }
-  }catch(err){ /* keep defaults */ }
+// backfills defaults for any field that didn't exist yet when this state was saved — called every time
+// `state` gets replaced wholesale (fresh load, backup import, cloud pull, version restore), so an older
+// payload from before a field existed never reaches the render functions missing that field
+function migrateState(){
   if(!Array.isArray(state.bens)) state.bens = [];
   if(!Array.isArray(state.debts)) state.debts = [];
   if(!state.bucketTargets || typeof state.bucketTargets !== 'object') state.bucketTargets = {};
@@ -1472,6 +1472,13 @@ function loadState(){
   if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
   if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
   if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state = JSON.parse(raw); }
+  }catch(err){ /* keep defaults */ }
+  migrateState();
 }
 function loadHistory(){
   try{ const raw = localStorage.getItem(HISTORY_KEY); if(raw) history = JSON.parse(raw); }
@@ -1601,6 +1608,7 @@ async function pullFromCloud(){
   if(lastSyncedAt && data.updated_at <= lastSyncedAt){ setSyncStatus('Up to date (last synced '+fmtTimestamp(lastSyncedAt)+').'); return; }
   const p = data.payload || {};
   if(p.state) state = p.state;
+  migrateState(); // the cloud copy may predate fields this version of the app expects
   if(p.history) history = p.history;
   if(p.quotesLog) quotesLog = p.quotesLog;
   if(p.aportesLog) aportesLog = p.aportesLog;
@@ -1971,27 +1979,7 @@ document.getElementById('fileImport').addEventListener('change', (e)=>{
       if(payload.history){ history = payload.history; }
       if(payload.quotesLog){ quotesLog = payload.quotesLog; }
       if(payload.aportesLog){ aportesLog = payload.aportesLog; }
-      if(!Array.isArray(state.bens)) state.bens = [];
-  if(!Array.isArray(state.debts)) state.debts = [];
-  if(!state.bucketTargets || typeof state.bucketTargets !== 'object') state.bucketTargets = {};
-  if(!Array.isArray(state.goals)) state.goals = [];
-      if(Array.isArray(state.groups)) state.groups.forEach(g=>{
-    if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
-    if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
-  });
-      if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
-      delete state.apiKeyAlphaVantage;
-      if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
-      if(typeof state.rateChf !== 'number') state.rateChf = 4.05;
-      if(typeof state.rateGbp !== 'number') state.rateGbp = 4.6;
-      if(typeof state.rateBrl !== 'number') state.rateBrl = 0.719;
-      if(!state._rateBrlMigrated){
-        if(state.rateBrl > 0) state.rateBrl = 1 / state.rateBrl;
-        state._rateBrlMigrated = true;
-      }
-      if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
-      if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
-      if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
+      migrateState();
       if(!quotesLog.tickers) quotesLog.tickers = {};
       if(!quotesLog.holdings) quotesLog.holdings = {};
       if(!aportesLog || typeof aportesLog !== 'object') aportesLog = { groups:{} };
