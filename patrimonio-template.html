@@ -309,7 +309,7 @@
 
   <section class="block">
     <div class="block-head"><span class="block-title">Monthly budget</span></div>
-    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
+    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). Each property's minimum installment (net of any rent it generates) is automatically factored in below. This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
 
     <div class="imovel-grid">
       <div class="field">
@@ -332,6 +332,7 @@
       <div class="fin-card"><div class="k">Monthly salary</div><div class="v" id="orc-salario"></div></div>
       <div class="fin-card"><div class="k">Base monthly expenses</div><div class="v" id="orc-gasto"></div></div>
       <div class="fin-card"><div class="k">Planned monthly contributions (all groups)</div><div class="v" id="orc-aportes"></div></div>
+      <div class="fin-card"><div class="k">Properties net cash flow (rent − minimum installment)</div><div class="v" id="orc-imoveis"></div></div>
       <div class="fin-card"><div class="k">Monthly surplus / deficit</div><div class="v" id="orc-sobra"></div></div>
     </div>
 
@@ -480,6 +481,12 @@ function imovelSaldoAtual(im){
 function imovelEquity(im){
   const bal = imovelSaldoAtual(im);
   return (Number(im.valor)||0) - bal;
+}
+// net rent minus the contractual minimum installment — the property's real monthly cash flow to the owner today
+function imovelFluxo(im){
+  const M = loanPayment(im.fin.principal, im.fin.taxa, im.fin.prazoAnos);
+  const rentNet = (Number(im.aluguel)||0)*(1-(Number(im.imposto)||0)/100);
+  return rentNet - M;
 }
 
 /* ---------- render: simple buckets (cash / personal assets) ---------- */
@@ -851,11 +858,15 @@ function updateOrcamento(){
   const salarioQAR = toQAR(Number(state.orcamento.salario.value)||0, state.orcamento.salario.currency);
   const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
   const aportesQAR = state.groups.reduce((s,g)=>s+(Number(g.aporteMensal)||0),0);
-  const sobraQAR = salarioQAR - gastoBaseQAR - aportesQAR;
+  // each property's minimum installment counts as a real expense; any rent it generates offsets that expense —
+  // a property with no rent just shows up as -installment, a straight monthly cost
+  const imoveisFluxoQAR = state.imoveis.reduce((s,im)=>s+imovelFluxo(im),0);
+  const sobraQAR = salarioQAR - gastoBaseQAR - aportesQAR + imoveisFluxoQAR;
 
   document.getElementById('orc-salario').textContent = fmtQAR(salarioQAR)+'/month';
   document.getElementById('orc-gasto').textContent = fmtQAR(gastoBaseQAR)+'/month';
   document.getElementById('orc-aportes').textContent = fmtQAR(aportesQAR)+'/month';
+  document.getElementById('orc-imoveis').textContent = fmtQAR(imoveisFluxoQAR)+'/month';
   const sobraEl = document.getElementById('orc-sobra');
   sobraEl.textContent = fmtQAR(sobraQAR)+'/month';
   sobraEl.style.color = sobraQAR < 0 ? 'var(--neg)' : 'var(--teal)';
@@ -864,7 +875,7 @@ function updateOrcamento(){
   const warningEl = document.getElementById('orc-warning');
   if(salarioQAR > 0 && sobraQAR < 0){
     warningEl.style.display = 'block';
-    warningEl.textContent = `⚠ Planned monthly contributions (${fmtQAR(aportesQAR)}/month) plus your base expenses exceed your salary by ${fmtQAR(-sobraQAR)}/month — the future projection now shows your cash balance declining over time to reflect this gap.`;
+    warningEl.textContent = `⚠ Planned monthly contributions (${fmtQAR(aportesQAR)}/month), base expenses, and property installments exceed your salary by ${fmtQAR(-sobraQAR)}/month — the future projection now shows your cash balance declining over time to reflect this gap.`;
   } else {
     warningEl.style.display = 'none';
   }
