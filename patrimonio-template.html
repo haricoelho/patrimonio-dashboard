@@ -1147,7 +1147,7 @@ function computeProjectionTotals(horizonYears, stepMonths){
     aporte: Number(g.aporteMensal)||0
   }));
 
-  const caixa = caixaTotalQAR();
+  let caixa = caixaTotalQAR(); // grows over time once a property's loan is paid off and its net rent starts accumulating as free cash
   const bens = bensTotalQAR();
 
   const imoveisState = state.imoveis.map(im=>{
@@ -1157,7 +1157,8 @@ function computeProjectionTotals(horizonYears, stepMonths){
       apreciacaoM: (Number(im.apreciacao)||0)/100/12,
       pmt: imovelParcelaQuitacao(im),
       loanBal: imovelSaldoAtual(im),
-      c: fin.taxa/100/12
+      c: fin.taxa/100/12,
+      rentNet: (Number(im.aluguel)||0)*(1-(Number(im.imposto)||0)/100)
     };
   });
 
@@ -1188,6 +1189,9 @@ function computeProjectionTotals(horizonYears, stepMonths){
           const interest = im.loanBal*im.c;
           const principal = im.pmt-interest;
           im.loanBal = Math.max(0, im.loanBal-principal);
+        } else {
+          // loan paid off (or never financed) — net rent no longer goes toward a payment, so it accumulates as free cash instead of vanishing from the projection
+          caixa += im.rentNet;
         }
       });
     }
