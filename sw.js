@@ -1,4 +1,4 @@
-const CACHE_NAME = 'networth-pwa-v2';
+const CACHE_NAME = 'networth-pwa-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -38,10 +38,10 @@ self.addEventListener('fetch', (event) => {
   const isDocument = req.mode === 'navigate' || req.destination === 'document';
 
   if (isDocument) {
-    // network-first for the app's own HTML, so a fresh deploy shows up on the very next load
-    // instead of waiting for a background revalidation to catch up
+    // network-first for the app's own HTML, with cache:'no-store' so the browser's own HTTP cache
+    // can't quietly hand back a stale response — a fresh deploy always shows up on the very next load
     event.respondWith(
-      fetch(req).then((response) => {
+      fetch(req, { cache: 'no-store' }).then((response) => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         return response;
