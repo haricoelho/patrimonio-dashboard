@@ -81,6 +81,10 @@
 
   .caixa-row{display:grid;grid-template-columns:1fr 78px 130px 26px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--hairline);}
   .caixa-row.reorderable{grid-template-columns:1fr 78px 130px 22px 22px 26px;}
+  .bucket-target-row{display:grid;grid-template-columns:1fr 70px 90px 70px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--hairline);font-size:13px;font-family:'IBM Plex Mono',monospace;color:var(--text);}
+  .bucket-target-row.head{color:var(--text-muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--hairline);}
+  .bucket-target-input{width:46px;background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:right;}
+  .bucket-target-input:focus{outline:none;border-bottom-color:var(--gold);}
   .caixa-row:last-child{border-bottom:none;}
   .caixa-row input, .caixa-row select{
     background:transparent;border:none;border-bottom:1px solid var(--hairline);color:var(--text);
@@ -230,6 +234,7 @@
       <p class="hint">Only counts assets inside investment groups (not cash, properties, or personal assets). Assets without a bucket tag show up as "Unassigned".</p>
       <div class="chart-box"><canvas id="bucketChart"></canvas></div>
       <div class="legend" id="bucketLegend"></div>
+      <div id="bucketTargets" style="margin-top:16px;"></div>
     </div>
   </section>
 
@@ -245,6 +250,13 @@
     <p class="hint">Valuable items that aren't investments or properties (motorcycle, car, etc). Static value — update manually whenever you know the market value.</p>
     <div id="bens-list"></div>
     <button class="add-card" id="btnAddBem">+ add asset</button>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Debts</span><span class="block-subtotal" id="sub-debts"></span></div>
+    <p class="hint">Any debt that isn't a property financing (credit cards, personal loans, car loans, etc). Static balance — update it manually as you pay it down. Subtracted from your total net worth.</p>
+    <div id="debts-list"></div>
+    <button class="add-card" id="btnAddDebt">+ add debt</button>
   </section>
 
   <section class="block">
@@ -339,6 +351,17 @@
     <div id="orc-warning" class="aporte-warning" style="display:none;color:var(--neg);font-size:12px;margin-top:12px;"></div>
   </section>
 
+  <section class="block" id="fireSection" style="display:none;">
+    <div class="block-head"><span class="block-title">Retirement (FIRE number)</span></div>
+    <p class="hint">Uses the 4% rule: 25× your annual base expenses. Counts cash, investment groups, and property equity — not personal assets, which aren't income-producing. Only shown once base expenses are set.</p>
+    <div class="fin-summary">
+      <div class="fin-card"><div class="k">FIRE number (25× annual base expenses)</div><div class="v" id="fire-number"></div></div>
+      <div class="fin-card"><div class="k">Current FIRE-relevant net worth</div><div class="v" id="fire-current"></div></div>
+      <div class="fin-card"><div class="k">Progress</div><div class="v" id="fire-progress"></div></div>
+      <div class="fin-card"><div class="k">Estimated time to reach it</div><div class="v" id="fire-eta"></div></div>
+    </div>
+  </section>
+
   <section class="block">
     <div class="block-head"><span class="block-title">Future projection</span></div>
     <div class="horizon-row">Horizon: <input type="range" id="horizon" min="1" max="25" step="1"> <span class="val" id="horizonVal"></span></div>
@@ -346,6 +369,13 @@
       <h3>Projected net worth (using the returns and contributions above)</h3>
       <div class="chart-box"><canvas id="projChart"></canvas></div>
     </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Goals</span></div>
+    <p class="hint">Set a target amount and date (e.g. a house down payment, an emergency fund). Progress compares against your total net worth; "on track" compares your current growth trajectory (Future projection above) against the target date.</p>
+    <div id="goals-list"></div>
+    <button class="add-card" id="btnAddGoal">+ add goal</button>
   </section>
 </div>
 
@@ -395,6 +425,9 @@ function defaultState(){
     groups: [],
     imoveis: [],
     bens: [],
+    debts: [],
+    bucketTargets: {},
+    goals: [],
     horizonAnos: 15
   };
 }
@@ -439,6 +472,7 @@ function convertCurrency(v, fromCur, toCur){
 function bucketTotalQAR(arr){ return arr.reduce((s,h)=> s+toQAR(Number(h.value)||0,h.currency),0); }
 function caixaTotalQAR(){ return bucketTotalQAR(state.caixa); }
 function bensTotalQAR(){ return bucketTotalQAR(state.bens); }
+function debtsTotalQAR(){ return bucketTotalQAR(state.debts); }
 
 function loanPayment(P, ratePct, years){
   const c=ratePct/100/12, n=years*12;
@@ -494,7 +528,8 @@ function imovelFluxo(im){
 // so they share the same rendering and the same listeners, parameterized by config.
 const BUCKET_CONFIGS = {
   caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
-  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true }
+  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true },
+  debts: { containerId:'debts-list', arrayKey:'debts', addBtnId:'btnAddDebt', namePlaceholder:'Debt name',     removeLabel:'Remove debt',    reorderable:true }
 };
 function renderBucket(key){
   const cfg = BUCKET_CONFIGS[key];
@@ -707,6 +742,36 @@ function renderBucketChart(){
   }
   const legendEl = document.getElementById('bucketLegend');
   if(legendEl) legendEl.innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${esc(l)}: ${fmtQAR(data[i])}</span>`).join('');
+
+  renderBucketTargets(byBucket);
+}
+
+// lets you set a target allocation % per bucket and see how far actual holdings are from it, across all institutions
+function renderBucketTargets(byBucket){
+  const container = document.getElementById('bucketTargets');
+  if(!container) return;
+  const entries = Object.entries(byBucket).filter(([,v])=>v>0);
+  if(entries.length===0){ container.innerHTML = ''; return; }
+  const total = entries.reduce((s,[,v])=>s+v,0);
+
+  let rows = '<div class="bucket-target-row head"><span>Bucket</span><span>Actual</span><span>Target</span><span>Diff</span></div>';
+  entries.forEach(([name,value])=>{
+    const actualPct = total>0 ? (value/total*100) : 0;
+    const isUnassigned = name==='Unassigned';
+    const targetPct = (!isUnassigned && typeof state.bucketTargets[name]==='number') ? state.bucketTargets[name] : null;
+    const diff = targetPct!=null ? (actualPct-targetPct) : null;
+    const diffColor = diff==null ? 'var(--text-muted)' : (Math.abs(diff)<=2 ? 'var(--teal)' : 'var(--neg)');
+    const targetCell = isUnassigned
+      ? '—'
+      : `<input type="number" class="bucket-target-input" data-bucket="${esc(name)}" value="${targetPct!=null?targetPct:''}" placeholder="—" step="1" min="0" max="100">%`;
+    rows += `<div class="bucket-target-row">
+      <span>${esc(name)}</span>
+      <span>${actualPct.toFixed(1)}%</span>
+      <span>${targetCell}</span>
+      <span style="color:${diffColor}">${diff==null?'—':(diff>0?'+':'')+diff.toFixed(1)+'%'}</span>
+    </div>`;
+  });
+  container.innerHTML = rows;
 }
 
 /* ---------- render: imoveis ---------- */
@@ -884,15 +949,17 @@ function updateOrcamento(){
 function computeBreakdown(){
   const caixa = caixaTotalQAR();
   const bens = bensTotalQAR();
+  const debts = debtsTotalQAR();
   const groupTotals = state.groups.map(g=>({ id:g.id, label:g.title||'Group', value: bucketTotalQAR(g.holdings) }));
   const imovelTotals = state.imoveis.map(im=>({ id:im.id, label:im.nome||'Property', value: imovelEquity(im) }));
-  const total = caixa + bens + groupTotals.reduce((s,g)=>s+g.value,0) + imovelTotals.reduce((s,i)=>s+i.value,0);
-  return { total, caixa, bens, groupTotals, imovelTotals };
+  const total = caixa + bens + groupTotals.reduce((s,g)=>s+g.value,0) + imovelTotals.reduce((s,i)=>s+i.value,0) - debts;
+  return { total, caixa, bens, debts, groupTotals, imovelTotals };
 }
 
 function updateComputed(){
   document.getElementById('sub-caixa').textContent = fmtQAR(caixaTotalQAR());
   document.getElementById('sub-bens').textContent = fmtQAR(bensTotalQAR());
+  document.getElementById('sub-debts').textContent = fmtQAR(-debtsTotalQAR());
   renderBucketOptionsDatalist();
   renderBucketChart();
 
@@ -953,9 +1020,41 @@ function updateComputed(){
   document.getElementById('legend').innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${l}</span>`).join('');
 
   updateOrcamento();
+  updateFireSection();
 
   renderHistoryChart();
   renderProjection();
+  renderGoals();
+}
+
+// 4% rule: FIRE number is 25x annual base expenses; only counts income-producing/liquid assets (not personal assets)
+function updateFireSection(){
+  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const section = document.getElementById('fireSection');
+  if(gastoBaseQAR<=0){ section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  const fireNumber = gastoBaseQAR*12*25;
+  const groupsTotal = state.groups.reduce((s,g)=>s+bucketTotalQAR(g.holdings),0);
+  const imoveisTotal = state.imoveis.reduce((s,im)=>s+imovelEquity(im),0);
+  const fireCurrent = caixaTotalQAR() + groupsTotal + imoveisTotal - debtsTotalQAR();
+
+  document.getElementById('fire-number').textContent = fmtQAR(fireNumber);
+  document.getElementById('fire-current').textContent = fmtQAR(fireCurrent);
+  const progressPct = fireNumber>0 ? Math.max(0, fireCurrent/fireNumber*100) : 0;
+  document.getElementById('fire-progress').textContent = progressPct.toFixed(1)+'%';
+
+  const etaEl = document.getElementById('fire-eta');
+  if(fireCurrent>=fireNumber){
+    etaEl.textContent = 'Already there!';
+  } else {
+    const bens = bensTotalQAR();
+    const horizonYears = 50; // long enough to find a realistic crossing point for most trajectories
+    const { yearOffsets, totals } = computeProjectionTotals(horizonYears, 12);
+    // projection totals include personal assets (a constant term); subtract it for a like-for-like comparison with fireCurrent
+    const idx = totals.findIndex(t => (t-bens) >= fireNumber);
+    etaEl.textContent = idx===-1 ? `> ${horizonYears} years` : `~${yearOffsets[idx]} years`;
+  }
 }
 
 // builds the filter dropdown: total, each category (cash/group/property/personal assets),
@@ -1089,7 +1188,7 @@ function renderAportesChart(){
 
 // re-renders every section from the current `state` — used after a bulk state swap (backup import, entering/exiting version preview)
 function renderAllFromState(){
-  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens');
+  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens'); renderBucket('debts'); renderGoals();
   document.getElementById('rateUsd').value = state.rateUsd;
   document.getElementById('rateBrl').value = state.rateBrl;
   document.getElementById('rateEur').value = state.rateEur;
@@ -1160,6 +1259,7 @@ function computeProjectionTotals(horizonYears, stepMonths){
 
   let caixa = caixaTotalQAR(); // grows over time once a property's loan is paid off and its net rent starts accumulating as free cash
   const bens = bensTotalQAR();
+  const debts = debtsTotalQAR(); // static balance — no interest/paydown modeled, unlike property financing
 
   // monthly salary surplus/deficit (after base expenses and planned contributions) also accumulates into cash —
   // only applied once a salary is actually configured, so an unfilled budget section has no effect on the projection
@@ -1196,7 +1296,7 @@ function computeProjectionTotals(horizonYears, stepMonths){
       yearOffsets.push(month/12);
       const groupsSum = groupsState.reduce((s,gs)=>s+gs.values.reduce((a,v)=>a+v,0),0);
       const imoveisSum = imoveisState.reduce((s,im)=>s+(im.propertyValue-im.loanBal),0);
-      totals.push(caixa + bens + groupsSum + imoveisSum);
+      totals.push(caixa + bens + groupsSum + imoveisSum - debts);
     }
     if(month<totalMonths){
       groupsState.forEach(gs=>stepGroup(gs));
@@ -1239,6 +1339,101 @@ function renderProjection(){
   }
 }
 
+/* ---------- render: goals ---------- */
+function renderGoals(){
+  const container = document.getElementById('goals-list');
+  container.innerHTML = '';
+  const { total: currentTotal } = computeBreakdown();
+  state.goals.forEach((goal,idx)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = goal.id;
+    const targetQAR = toQAR(Number(goal.targetAmount)||0, goal.targetCurrency||'QAR');
+    const progressPct = targetQAR>0 ? Math.min(100, Math.max(0, currentTotal/targetQAR*100)) : 0;
+
+    let onTrackHtml = '';
+    if(goal.targetDate){
+      const yearsUntil = (new Date(goal.targetDate) - new Date()) / (1000*60*60*24*365.25);
+      if(yearsUntil > 0){
+        const { totals } = computeProjectionTotals(Math.max(yearsUntil, 1/12), 1);
+        const projectedAtDeadline = totals[totals.length-1];
+        onTrackHtml = projectedAtDeadline >= targetQAR
+          ? `<span style="color:var(--teal)">✓ On track — projected ${fmtQAR(projectedAtDeadline)} by then</span>`
+          : `<span style="color:var(--neg)">⚠ Off track — projected ${fmtQAR(projectedAtDeadline)}, short by ${fmtQAR(targetQAR-projectedAtDeadline)}</span>`;
+      } else {
+        onTrackHtml = `<span style="color:var(--text-muted)">Target date has passed</span>`;
+      }
+    }
+
+    card.innerHTML = `
+      <div class="card-head">
+        <input class="title-input" data-gfield="name" value="${esc(goal.name)}" placeholder="Goal name">
+        <button class="card-move" data-action="move-up" aria-label="Move goal up" ${idx===0?'disabled':''}>▲</button>
+        <button class="card-move" data-action="move-down" aria-label="Move goal down" ${idx===state.goals.length-1?'disabled':''}>▼</button>
+        <button class="card-remove" data-action="remove-goal" aria-label="Remove goal">×</button>
+      </div>
+      <div class="imovel-grid">
+        <div class="field">
+          <label>Target amount</label>
+          <div class="field-with-currency">
+            <input type="number" data-gfield="targetAmount" value="${goal.targetAmount}" step="1000">
+            <select data-gfield="targetCurrency">${currencyOptions(goal.targetCurrency||'QAR')}</select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Target date</label>
+          <input type="date" data-gfield="targetDate" value="${esc(goal.targetDate||'')}">
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--text-muted);margin-bottom:4px;">
+          <span>${fmtQAR(currentTotal)} of ${fmtQAR(targetQAR)}</span>
+          <span>${progressPct.toFixed(1)}%</span>
+        </div>
+        <div style="background:var(--panel-2);border-radius:6px;height:8px;overflow:hidden;">
+          <div style="width:${progressPct}%;background:var(--gold);height:100%;"></div>
+        </div>
+        ${onTrackHtml ? `<p style="margin-top:8px;font-size:13px;">${onTrackHtml}</p>` : ''}
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function attachGoalListeners(){
+  const container = document.getElementById('goals-list');
+  container.addEventListener('input', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const goal = state.goals.find(x=>x.id===card.dataset.id); if(!goal) return;
+    const field = e.target.dataset.gfield; if(!field) return;
+    goal[field] = (field==='targetAmount') ? (parseFloat(e.target.value)||0) : e.target.value;
+    renderGoals(); saveAll();
+  });
+  container.addEventListener('click', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    if(e.target.dataset.action==='remove-goal'){
+      const goal = state.goals.find(x=>x.id===card.dataset.id);
+      if(!confirm(`Remove the goal "${(goal&&goal.name)||'unnamed'}"?`)) return;
+      state.goals = state.goals.filter(x=>x.id!==card.dataset.id);
+      renderGoals(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-up'){
+      moveArrayItem(state.goals, card.dataset.id, -1);
+      renderGoals(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-down'){
+      moveArrayItem(state.goals, card.dataset.id, 1);
+      renderGoals(); saveAll();
+    }
+  });
+  document.getElementById('btnAddGoal').addEventListener('click', ()=>{
+    state.goals.push({ id:uid(), name:'New goal', targetAmount:0, targetCurrency:'QAR', targetDate:'' });
+    renderGoals(); saveAll();
+  });
+}
+
 /* ---------- persistence ---------- */
 // while previewing a past version read-only, none of the save* functions persist anything —
 // this is the safety net behind the visual read-only lock, in case some interaction slips through it
@@ -1254,6 +1449,9 @@ function loadState(){
     if(raw){ state = JSON.parse(raw); }
   }catch(err){ /* keep defaults */ }
   if(!Array.isArray(state.bens)) state.bens = [];
+  if(!Array.isArray(state.debts)) state.debts = [];
+  if(!state.bucketTargets || typeof state.bucketTargets !== 'object') state.bucketTargets = {};
+  if(!Array.isArray(state.goals)) state.goals = [];
   if(Array.isArray(state.groups)) state.groups.forEach(g=>{
     if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
     if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
@@ -1774,6 +1972,9 @@ document.getElementById('fileImport').addEventListener('change', (e)=>{
       if(payload.quotesLog){ quotesLog = payload.quotesLog; }
       if(payload.aportesLog){ aportesLog = payload.aportesLog; }
       if(!Array.isArray(state.bens)) state.bens = [];
+  if(!Array.isArray(state.debts)) state.debts = [];
+  if(!state.bucketTargets || typeof state.bucketTargets !== 'object') state.bucketTargets = {};
+  if(!Array.isArray(state.goals)) state.goals = [];
       if(Array.isArray(state.groups)) state.groups.forEach(g=>{
     if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
     if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
@@ -1821,7 +2022,16 @@ function bindAll(){
   attachGroupListeners();
   attachImovelListeners();
   attachBucketListeners('bens');
+  attachBucketListeners('debts');
+  attachGoalListeners();
   attachOrcamentoListeners();
+
+  document.getElementById('bucketTargets').addEventListener('change', e=>{
+    const bucket = e.target.dataset.bucket; if(!bucket) return;
+    const v = e.target.value.trim();
+    if(v===''){ delete state.bucketTargets[bucket]; } else { state.bucketTargets[bucket] = Math.max(0, Math.min(100, parseFloat(v)||0)); }
+    renderBucketChart(); saveAll();
+  });
 
   const apiKeyEl = document.getElementById('apiKeyFmp');
   apiKeyEl.value = state.apiKeyFmp;
@@ -1878,6 +2088,7 @@ function bindAll(){
   renderGroups();
   renderImoveis();
   renderBucket('bens');
+  renderBucket('debts');
   renderOrcamento();
   bindAll();
   updateComputed();
