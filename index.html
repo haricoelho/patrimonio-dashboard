@@ -309,7 +309,7 @@
 
   <section class="block">
     <div class="block-head"><span class="block-title">Monthly budget</span></div>
-    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). This lets you check whether the monthly contributions configured in the investment groups fit your actual budget.</p>
+    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
 
     <div class="imovel-grid">
       <div class="field">
@@ -889,7 +889,7 @@ function updateOrcamento(){
   const warningEl = document.getElementById('orc-warning');
   if(salarioQAR > 0 && sobraQAR < 0){
     warningEl.style.display = 'block';
-    warningEl.textContent = `⚠ Planned monthly contributions (${fmtQAR(aportesQAR)}/month) plus your base expenses exceed your salary by ${fmtQAR(-sobraQAR)}/month — the future projection assumes you'll somehow be able to cover that difference.`;
+    warningEl.textContent = `⚠ Planned monthly contributions (${fmtQAR(aportesQAR)}/month) plus your base expenses exceed your salary by ${fmtQAR(-sobraQAR)}/month — the future projection now shows your cash balance declining over time to reflect this gap.`;
   } else {
     warningEl.style.display = 'none';
   }
@@ -1175,6 +1175,13 @@ function computeProjectionTotals(horizonYears, stepMonths){
   let caixa = caixaTotalQAR(); // grows over time once a property's loan is paid off and its net rent starts accumulating as free cash
   const bens = bensTotalQAR();
 
+  // monthly salary surplus/deficit (after base expenses and planned contributions) also accumulates into cash —
+  // only applied once a salary is actually configured, so an unfilled budget section has no effect on the projection
+  const salarioQAR = toQAR(Number(state.orcamento.salario.value)||0, state.orcamento.salario.currency);
+  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const aportesQAR = state.groups.reduce((s,g)=>s+(Number(g.aporteMensal)||0),0);
+  const sobraQAR = salarioQAR > 0 ? (salarioQAR - gastoBaseQAR - aportesQAR) : 0;
+
   const imoveisState = state.imoveis.map(im=>{
     const fin = im.fin;
     return {
@@ -1219,6 +1226,8 @@ function computeProjectionTotals(horizonYears, stepMonths){
           caixa += im.rentNet;
         }
       });
+
+      caixa += sobraQAR;
     }
   }
   return { yearOffsets, totals };
