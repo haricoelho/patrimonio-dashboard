@@ -321,34 +321,37 @@
 
   <section class="block">
     <div class="block-head"><span class="block-title">Monthly budget</span></div>
-    <p class="hint">Enter your net monthly salary and your base expenses (not counting contributions). Each property's minimum installment (net of any rent it generates) is automatically factored in below. This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
+    <p class="hint">Enter your net monthly salary. Base expenses now come from the "Expense groups" section below (broken down by category) instead of a single number. Each property's minimum installment (net of any rent it generates) is automatically factored in too. This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
 
-    <div class="imovel-grid">
-      <div class="field">
-        <label>Net monthly salary</label>
-        <div class="field-with-currency">
-          <input type="number" id="orcSalarioValue" step="100">
-          <select id="orcSalarioCurrency"></select>
-        </div>
-      </div>
-      <div class="field">
-        <label>Base monthly expenses (excl. contributions)</label>
-        <div class="field-with-currency">
-          <input type="number" id="orcGastoValue" step="100">
-          <select id="orcGastoCurrency"></select>
-        </div>
+    <div class="field" style="max-width:320px;">
+      <label>Net monthly salary</label>
+      <div class="field-with-currency">
+        <input type="number" id="orcSalarioValue" step="100">
+        <select id="orcSalarioCurrency"></select>
       </div>
     </div>
 
     <div class="fin-summary">
       <div class="fin-card"><div class="k">Monthly salary</div><div class="v" id="orc-salario"></div></div>
-      <div class="fin-card"><div class="k">Base monthly expenses</div><div class="v" id="orc-gasto"></div></div>
+      <div class="fin-card"><div class="k">Base monthly expenses (all groups)</div><div class="v" id="orc-gasto"></div></div>
       <div class="fin-card"><div class="k">Planned monthly contributions (all groups)</div><div class="v" id="orc-aportes"></div></div>
       <div class="fin-card"><div class="k">Properties net cash flow (rent − minimum installment)</div><div class="v" id="orc-imoveis"></div></div>
       <div class="fin-card"><div class="k">Monthly surplus / deficit</div><div class="v" id="orc-sobra"></div></div>
     </div>
 
     <div id="orc-warning" class="aporte-warning" style="display:none;color:var(--neg);font-size:12px;margin-top:12px;"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><span class="block-title">Expense groups</span><span class="block-subtotal" id="sub-expenses"></span></div>
+    <p class="hint">Break your base monthly expenses into categories (e.g. "Fixed", "Variable", "Health") to monitor and visualize where it goes. The total replaces the old single "Base monthly expenses" number everywhere — Monthly budget, FIRE number, and Future projection.</p>
+    <div id="expenses-list"></div>
+    <button class="add-card" id="btnAddExpense">+ add expense group</button>
+    <div class="chart-card" style="margin-top:24px;">
+      <h3>Expenses by category</h3>
+      <div class="chart-box"><canvas id="expensesChart"></canvas></div>
+      <div class="legend" id="expensesLegend"></div>
+    </div>
   </section>
 
   <section class="block" id="fireSection" style="display:none;">
@@ -428,6 +431,7 @@ function defaultState(){
     debts: [],
     bucketTargets: {},
     goals: [],
+    expenses: [],
     horizonAnos: 15
   };
 }
@@ -443,7 +447,7 @@ let aportesLog = { groups:{} };
 // created every time "Save today's snapshot" is clicked — lets you browse/restore a full point-in-time copy of everything, not just totals
 let versionsLog = [];
 let previewVersionIndex = null; // null = showing live data; otherwise index into versionsLog being previewed read-only
-let donutChart, historyChart, projChart, quoteChart, aportesChart, bucketChart;
+let donutChart, historyChart, projChart, quoteChart, aportesChart, bucketChart, expensesChart;
 
 function fmtQAR(n){ const s = n<0?'-':''; return s+'QAR '+Math.round(Math.abs(n)).toLocaleString('en-US'); }
 function toQAR(v,cur){
@@ -473,6 +477,7 @@ function bucketTotalQAR(arr){ return arr.reduce((s,h)=> s+toQAR(Number(h.value)|
 function caixaTotalQAR(){ return bucketTotalQAR(state.caixa); }
 function bensTotalQAR(){ return bucketTotalQAR(state.bens); }
 function debtsTotalQAR(){ return bucketTotalQAR(state.debts); }
+function expensesTotalQAR(){ return bucketTotalQAR(state.expenses); }
 
 function loanPayment(P, ratePct, years){
   const c=ratePct/100/12, n=years*12;
@@ -527,9 +532,10 @@ function imovelFluxo(im){
 // Cash and Personal assets have exactly the same structure (name + currency + value),
 // so they share the same rendering and the same listeners, parameterized by config.
 const BUCKET_CONFIGS = {
-  caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
-  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true },
-  debts: { containerId:'debts-list', arrayKey:'debts', addBtnId:'btnAddDebt', namePlaceholder:'Debt name',     removeLabel:'Remove debt',    reorderable:true }
+  caixa:    { containerId:'caixa-list',    arrayKey:'caixa',    addBtnId:'btnAddCaixa',   namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
+  bens:     { containerId:'bens-list',     arrayKey:'bens',     addBtnId:'btnAddBem',     namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true },
+  debts:    { containerId:'debts-list',    arrayKey:'debts',    addBtnId:'btnAddDebt',    namePlaceholder:'Debt name',    removeLabel:'Remove debt',    reorderable:true },
+  expenses: { containerId:'expenses-list', arrayKey:'expenses', addBtnId:'btnAddExpense', namePlaceholder:'Expense group name', removeLabel:'Remove expense group', reorderable:true }
 };
 function renderBucket(key){
   const cfg = BUCKET_CONFIGS[key];
@@ -774,6 +780,26 @@ function renderBucketTargets(byBucket){
   container.innerHTML = rows;
 }
 
+function renderExpensesChart(){
+  const canvas = document.getElementById('expensesChart');
+  if(!canvas) return;
+  const entries = state.expenses.filter(e=>Number(e.value)>0);
+  const labels = entries.map(e=>e.name||'Unnamed');
+  const data = entries.map(e=>toQAR(Number(e.value)||0,e.currency));
+  const colors = labels.map((l,i)=>PALETTE[i % PALETTE.length]);
+
+  if(expensesChart){
+    expensesChart.data.labels=labels; expensesChart.data.datasets[0].data=data; expensesChart.data.datasets[0].backgroundColor=colors; expensesChart.update();
+  } else {
+    expensesChart = new Chart(canvas, {
+      type:'doughnut', data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'#1B2530'}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.label+': '+fmtQAR(ctx.parsed)}}}}
+    });
+  }
+  const legendEl = document.getElementById('expensesLegend');
+  if(legendEl) legendEl.innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${esc(l)}: ${fmtQAR(data[i])}</span>`).join('');
+}
+
 /* ---------- render: imoveis ---------- */
 function renderImoveis(){
   const container = document.getElementById('imoveis-list');
@@ -891,15 +917,11 @@ function bindSimpleField(id, path){
 function renderOrcamento(){
   document.getElementById('orcSalarioValue').value = state.orcamento.salario.value;
   document.getElementById('orcSalarioCurrency').innerHTML = currencyOptions(state.orcamento.salario.currency);
-  document.getElementById('orcGastoValue').value = state.orcamento.gastoBase.value;
-  document.getElementById('orcGastoCurrency').innerHTML = currencyOptions(state.orcamento.gastoBase.currency);
 }
 
 function attachOrcamentoListeners(){
   const salarioValueEl = document.getElementById('orcSalarioValue');
   const salarioCurEl = document.getElementById('orcSalarioCurrency');
-  const gastoValueEl = document.getElementById('orcGastoValue');
-  const gastoCurEl = document.getElementById('orcGastoCurrency');
 
   salarioValueEl.addEventListener('input', ()=>{
     state.orcamento.salario.value = parseFloat(salarioValueEl.value)||0;
@@ -909,19 +931,11 @@ function attachOrcamentoListeners(){
     state.orcamento.salario.currency = salarioCurEl.value;
     updateComputed(); saveAll();
   });
-  gastoValueEl.addEventListener('input', ()=>{
-    state.orcamento.gastoBase.value = parseFloat(gastoValueEl.value)||0;
-    updateComputed(); saveAll();
-  });
-  gastoCurEl.addEventListener('change', ()=>{
-    state.orcamento.gastoBase.currency = gastoCurEl.value;
-    updateComputed(); saveAll();
-  });
 }
 
 function updateOrcamento(){
   const salarioQAR = toQAR(Number(state.orcamento.salario.value)||0, state.orcamento.salario.currency);
-  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const gastoBaseQAR = expensesTotalQAR();
   const aportesQAR = state.groups.reduce((s,g)=>s+(Number(g.aporteMensal)||0),0);
   // each property's minimum installment counts as a real expense; any rent it generates offsets that expense —
   // a property with no rent just shows up as -installment, a straight monthly cost
@@ -960,8 +974,10 @@ function updateComputed(){
   document.getElementById('sub-caixa').textContent = fmtQAR(caixaTotalQAR());
   document.getElementById('sub-bens').textContent = fmtQAR(bensTotalQAR());
   document.getElementById('sub-debts').textContent = fmtQAR(-debtsTotalQAR());
+  document.getElementById('sub-expenses').textContent = fmtQAR(expensesTotalQAR())+'/month';
   renderBucketOptionsDatalist();
   renderBucketChart();
+  renderExpensesChart();
 
   document.querySelectorAll('#groups-list .card').forEach(card=>{
     const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
@@ -1029,7 +1045,7 @@ function updateComputed(){
 
 // 4% rule: FIRE number is 25x annual base expenses; only counts income-producing/liquid assets (not personal assets)
 function updateFireSection(){
-  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const gastoBaseQAR = expensesTotalQAR();
   const section = document.getElementById('fireSection');
   if(gastoBaseQAR<=0){ section.style.display = 'none'; return; }
   section.style.display = 'block';
@@ -1188,7 +1204,7 @@ function renderAportesChart(){
 
 // re-renders every section from the current `state` — used after a bulk state swap (backup import, entering/exiting version preview)
 function renderAllFromState(){
-  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens'); renderBucket('debts'); renderGoals();
+  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens'); renderBucket('debts'); renderBucket('expenses'); renderGoals();
   document.getElementById('rateUsd').value = state.rateUsd;
   document.getElementById('rateBrl').value = state.rateBrl;
   document.getElementById('rateEur').value = state.rateEur;
@@ -1265,7 +1281,7 @@ function computeProjectionTotals(horizonYears, stepMonths){
   // monthly salary surplus/deficit (after base expenses and planned contributions) also accumulates into cash —
   // only applied once a salary is actually configured, so an unfilled budget section has no effect on the projection
   const salarioQAR = toQAR(Number(state.orcamento.salario.value)||0, state.orcamento.salario.currency);
-  const gastoBaseQAR = toQAR(Number(state.orcamento.gastoBase.value)||0, state.orcamento.gastoBase.currency);
+  const gastoBaseQAR = expensesTotalQAR();
   const aportesQAR = state.groups.reduce((s,g)=>s+(Number(g.aporteMensal)||0),0);
   const sobraQAR = salarioQAR > 0 ? (salarioQAR - gastoBaseQAR - aportesQAR) : 0;
 
@@ -1472,6 +1488,15 @@ function migrateState(){
   if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
   if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
   if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
+  // One-time migration: base expenses used to be a single number (state.orcamento.gastoBase).
+  // The first time this runs on a state that doesn't have expense groups yet, carry that number
+  // over as a starting "General expenses" group instead of silently dropping it.
+  if(!Array.isArray(state.expenses)){
+    state.expenses = [];
+    if(Number(state.orcamento.gastoBase.value) > 0){
+      state.expenses.push({ id:uid(), name:'General expenses', currency:state.orcamento.gastoBase.currency, value:state.orcamento.gastoBase.value });
+    }
+  }
 }
 function loadState(){
   try{
@@ -2011,6 +2036,7 @@ function bindAll(){
   attachImovelListeners();
   attachBucketListeners('bens');
   attachBucketListeners('debts');
+  attachBucketListeners('expenses');
   attachGoalListeners();
   attachOrcamentoListeners();
 
@@ -2077,6 +2103,7 @@ function bindAll(){
   renderImoveis();
   renderBucket('bens');
   renderBucket('debts');
+  renderBucket('expenses');
   renderOrcamento();
   bindAll();
   updateComputed();
