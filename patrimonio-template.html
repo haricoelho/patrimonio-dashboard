@@ -344,7 +344,7 @@
 
   <section class="block">
     <div class="block-head"><span class="block-title">Expense groups</span><span class="block-subtotal" id="sub-expenses"></span></div>
-    <p class="hint">Break your base monthly expenses into categories (e.g. "Fixed", "Variable", "Health") to monitor and visualize where it goes. The total replaces the old single "Base monthly expenses" number everywhere — Monthly budget, FIRE number, and Future projection.</p>
+    <p class="hint">Same structure as Investment groups: each category (e.g. "Fixed", "Variable", "Health") can have multiple expense line items inside it. The total replaces the old single "Base monthly expenses" number everywhere — Monthly budget, FIRE number, and Future projection.</p>
     <div id="expenses-list"></div>
     <button class="add-card" id="btnAddExpense">+ add expense group</button>
     <div class="chart-card" style="margin-top:24px;">
@@ -477,7 +477,8 @@ function bucketTotalQAR(arr){ return arr.reduce((s,h)=> s+toQAR(Number(h.value)|
 function caixaTotalQAR(){ return bucketTotalQAR(state.caixa); }
 function bensTotalQAR(){ return bucketTotalQAR(state.bens); }
 function debtsTotalQAR(){ return bucketTotalQAR(state.debts); }
-function expensesTotalQAR(){ return bucketTotalQAR(state.expenses); }
+function expenseGroupTotalQAR(g){ return bucketTotalQAR(g.items); }
+function expensesTotalQAR(){ return state.expenses.reduce((s,g)=>s+expenseGroupTotalQAR(g),0); }
 
 function loanPayment(P, ratePct, years){
   const c=ratePct/100/12, n=years*12;
@@ -532,10 +533,9 @@ function imovelFluxo(im){
 // Cash and Personal assets have exactly the same structure (name + currency + value),
 // so they share the same rendering and the same listeners, parameterized by config.
 const BUCKET_CONFIGS = {
-  caixa:    { containerId:'caixa-list',    arrayKey:'caixa',    addBtnId:'btnAddCaixa',   namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
-  bens:     { containerId:'bens-list',     arrayKey:'bens',     addBtnId:'btnAddBem',     namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true },
-  debts:    { containerId:'debts-list',    arrayKey:'debts',    addBtnId:'btnAddDebt',    namePlaceholder:'Debt name',    removeLabel:'Remove debt',    reorderable:true },
-  expenses: { containerId:'expenses-list', arrayKey:'expenses', addBtnId:'btnAddExpense', namePlaceholder:'Expense group name', removeLabel:'Remove expense group', reorderable:true }
+  caixa: { containerId:'caixa-list', arrayKey:'caixa', addBtnId:'btnAddCaixa', namePlaceholder:'Account name', removeLabel:'Remove account', reorderable:false },
+  bens:  { containerId:'bens-list',  arrayKey:'bens',  addBtnId:'btnAddBem',   namePlaceholder:'Asset name',   removeLabel:'Remove asset',   reorderable:true },
+  debts: { containerId:'debts-list', arrayKey:'debts', addBtnId:'btnAddDebt', namePlaceholder:'Debt name',    removeLabel:'Remove debt',    reorderable:true }
 };
 function renderBucket(key){
   const cfg = BUCKET_CONFIGS[key];
@@ -783,9 +783,9 @@ function renderBucketTargets(byBucket){
 function renderExpensesChart(){
   const canvas = document.getElementById('expensesChart');
   if(!canvas) return;
-  const entries = state.expenses.filter(e=>Number(e.value)>0);
-  const labels = entries.map(e=>e.name||'Unnamed');
-  const data = entries.map(e=>toQAR(Number(e.value)||0,e.currency));
+  const entries = state.expenses.map(g=>({name:g.title||'Unnamed', value:expenseGroupTotalQAR(g)})).filter(e=>e.value>0);
+  const labels = entries.map(e=>e.name);
+  const data = entries.map(e=>e.value);
   const colors = labels.map((l,i)=>PALETTE[i % PALETTE.length]);
 
   if(expensesChart){
@@ -798,6 +798,103 @@ function renderExpensesChart(){
   }
   const legendEl = document.getElementById('expensesLegend');
   if(legendEl) legendEl.innerHTML = labels.map((l,i)=>`<span><span class="dot" style="background:${colors[i]}"></span>${esc(l)}: ${fmtQAR(data[i])}</span>`).join('');
+}
+
+/* ---------- render: expenses (same group → items structure as investment groups) ---------- */
+function renderExpenseItemsInto(container, groupId, items){
+  container.innerHTML = '';
+  items.forEach(item=>{
+    const row = document.createElement('div');
+    row.className = 'caixa-row';
+    row.dataset.group = groupId; row.dataset.id = item.id;
+    row.innerHTML = `
+      <input type="text" data-field="name" value="${esc(item.name)}" placeholder="Expense name">
+      <select data-field="currency">${currencyOptions(item.currency)}</select>
+      <input class="c-value" type="number" data-field="value" value="${item.value}" step="50">
+      <button class="h-remove" data-action="remove" aria-label="Remove expense">×</button>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function renderExpenseGroups(){
+  const container = document.getElementById('expenses-list');
+  container.innerHTML = '';
+  state.expenses.forEach((g,idx)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = g.id;
+    card.innerHTML = `
+      <div class="card-head">
+        <input class="title-input" data-gfield="title" value="${esc(g.title)}" placeholder="Category name (e.g. Fixed, Variable, Health)">
+        <span class="card-subtotal" data-role="subtotal"></span>
+        <button class="card-move" data-action="move-up" aria-label="Move category up" ${idx===0?'disabled':''}>▲</button>
+        <button class="card-move" data-action="move-down" aria-label="Move category down" ${idx===state.expenses.length-1?'disabled':''}>▼</button>
+        <button class="card-remove" data-action="remove-group" aria-label="Remove category">×</button>
+      </div>
+      <input class="subtitle-input" data-gfield="subtitle" value="${esc(g.subtitle)}" placeholder="Description (optional)">
+      <div class="holdings" data-role="items"></div>
+      <button class="add-holding" data-action="add-item">+ add expense</button>
+    `;
+    container.appendChild(card);
+    renderExpenseItemsInto(card.querySelector('[data-role="items"]'), g.id, g.items);
+  });
+}
+
+function attachExpenseGroupListeners(){
+  const container = document.getElementById('expenses-list');
+  container.addEventListener('input', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const g = state.expenses.find(x=>x.id===card.dataset.id); if(!g) return;
+    if(e.target.dataset.gfield){
+      g[e.target.dataset.gfield] = e.target.value;
+      updateComputed(); saveAll();
+      return;
+    }
+    const row = e.target.closest('.caixa-row'); if(!row) return;
+    const item = g.items.find(x=>x.id===row.dataset.id); if(!item) return;
+    const field = e.target.dataset.field;
+    item[field] = (field==='value') ? (parseFloat(e.target.value)||0) : e.target.value;
+    updateComputed(); saveAll();
+  });
+  container.addEventListener('click', e=>{
+    const card = e.target.closest('.card'); if(!card) return;
+    const g = state.expenses.find(x=>x.id===card.dataset.id); if(!g) return;
+    if(e.target.dataset.action==='remove-group'){
+      if(!confirm(`Remove the category "${g.title||'unnamed'}" and all its expenses?`)) return;
+      state.expenses = state.expenses.filter(x=>x.id!==g.id);
+      renderExpenseGroups(); updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-up'){
+      moveArrayItem(state.expenses, g.id, -1);
+      renderExpenseGroups(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='move-down'){
+      moveArrayItem(state.expenses, g.id, 1);
+      renderExpenseGroups(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='add-item'){
+      g.items.push({ id:uid(), name:'', currency:'QAR', value:0 });
+      renderExpenseItemsInto(card.querySelector('[data-role="items"]'), g.id, g.items);
+      updateComputed(); saveAll();
+      return;
+    }
+    if(e.target.dataset.action==='remove'){
+      const row = e.target.closest('.caixa-row'); if(!row) return;
+      const item = g.items.find(x=>x.id===row.dataset.id);
+      if(!confirm(`Remove the expense "${(item&&item.name)||'unnamed'}"?`)) return;
+      g.items = g.items.filter(x=>x.id!==row.dataset.id);
+      renderExpenseItemsInto(card.querySelector('[data-role="items"]'), g.id, g.items);
+      updateComputed(); saveAll();
+    }
+  });
+  document.getElementById('btnAddExpense').addEventListener('click', ()=>{
+    state.expenses.push({ id:uid(), title:'New category', subtitle:'', items:[] });
+    renderExpenseGroups(); updateComputed(); saveAll();
+  });
 }
 
 /* ---------- render: imoveis ---------- */
@@ -982,6 +1079,11 @@ function updateComputed(){
   document.querySelectorAll('#groups-list .card').forEach(card=>{
     const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
     card.querySelector('[data-role="subtotal"]').textContent = fmtQAR(bucketTotalQAR(g.holdings));
+  });
+
+  document.querySelectorAll('#expenses-list .card').forEach(card=>{
+    const g = state.expenses.find(x=>x.id===card.dataset.id); if(!g) return;
+    card.querySelector('[data-role="subtotal"]').textContent = fmtQAR(expenseGroupTotalQAR(g))+'/month';
   });
 
   document.querySelectorAll('#imoveis-list .card').forEach(card=>{
@@ -1204,7 +1306,7 @@ function renderAportesChart(){
 
 // re-renders every section from the current `state` — used after a bulk state swap (backup import, entering/exiting version preview)
 function renderAllFromState(){
-  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens'); renderBucket('debts'); renderBucket('expenses'); renderGoals();
+  renderBucket('caixa'); renderGroups(); renderImoveis(); renderBucket('bens'); renderBucket('debts'); renderExpenseGroups(); renderGoals();
   document.getElementById('rateUsd').value = state.rateUsd;
   document.getElementById('rateBrl').value = state.rateBrl;
   document.getElementById('rateEur').value = state.rateEur;
@@ -1488,14 +1590,26 @@ function migrateState(){
   if(!state.orcamento || typeof state.orcamento !== 'object') state.orcamento = {};
   if(!state.orcamento.salario || typeof state.orcamento.salario !== 'object') state.orcamento.salario = { currency:'QAR', value:0 };
   if(!state.orcamento.gastoBase || typeof state.orcamento.gastoBase !== 'object') state.orcamento.gastoBase = { currency:'QAR', value:0 };
-  // One-time migration: base expenses used to be a single number (state.orcamento.gastoBase).
-  // The first time this runs on a state that doesn't have expense groups yet, carry that number
-  // over as a starting "General expenses" group instead of silently dropping it.
+  // One-time migration: base expenses used to be a single number (state.orcamento.gastoBase), then briefly
+  // a flat list. Expenses are now organized like Investment groups — a category with line items inside it.
   if(!Array.isArray(state.expenses)){
     state.expenses = [];
     if(Number(state.orcamento.gastoBase.value) > 0){
-      state.expenses.push({ id:uid(), name:'General expenses', currency:state.orcamento.gastoBase.currency, value:state.orcamento.gastoBase.value });
+      state.expenses.push({ id:uid(), title:'General expenses', subtitle:'', items:[
+        { id:uid(), name:'General expenses', currency:state.orcamento.gastoBase.currency, value:state.orcamento.gastoBase.value }
+      ]});
     }
+  } else {
+    // migrate the brief flat-list format {name,currency,value} into a category with one item, if any slipped through
+    state.expenses.forEach(e=>{
+      if(!Array.isArray(e.items)){
+        const flatName = e.name, flatCurrency = e.currency, flatValue = e.value;
+        e.title = flatName || 'Expense category';
+        e.subtitle = '';
+        e.items = [{ id:uid(), name:flatName||'Amount', currency:flatCurrency||'QAR', value:flatValue||0 }];
+        delete e.name; delete e.currency; delete e.value;
+      }
+    });
   }
 }
 function loadState(){
@@ -2036,7 +2150,7 @@ function bindAll(){
   attachImovelListeners();
   attachBucketListeners('bens');
   attachBucketListeners('debts');
-  attachBucketListeners('expenses');
+  attachExpenseGroupListeners();
   attachGoalListeners();
   attachOrcamentoListeners();
 
@@ -2103,7 +2217,7 @@ function bindAll(){
   renderImoveis();
   renderBucket('bens');
   renderBucket('debts');
-  renderBucket('expenses');
+  renderExpenseGroups();
   renderOrcamento();
   bindAll();
   updateComputed();
