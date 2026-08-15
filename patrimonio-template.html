@@ -279,13 +279,7 @@
 
   <section class="block tab-panel" data-tab="mercado">
     <div class="block-head"><span class="block-title">Market quotes (real-time)</span></div>
-    <p class="hint">Informational panel only — not included in the total net worth calculation. Fill in the "Ticker" field of an asset (in the "Investment groups" section above) to track it here. Accepts stock/ETF tickers (e.g. IWDA.AS, CSPX.L, HOT.DEX) and crypto codes (BTC, ETH, ADA, SOL, DOT, DOGE, XRP, LTC, BNB, MATIC, AVAX). Crypto quotes come from CoinGecko (no key needed). Stock/ETF quotes come from a free Yahoo Finance proxy if you've set up Cloud sync (covers exchanges worldwide), otherwise from Financial Modeling Prep (free key required, US-focused on the free plan).</p>
-
-    <div class="field print-hide" style="max-width:420px;">
-      <label>API key (Financial Modeling Prep — free, fallback for stock/ETF tickers)</label>
-      <input type="text" id="apiKeyFmp" placeholder="Paste your free key here">
-    </div>
-    <p class="hint print-hide">Only tracking crypto, or already have Cloud sync set up? You can skip this — CoinGecko needs no key, and stock/ETF quotes use the free Yahoo Finance proxy automatically once Cloud sync is configured. Otherwise, create a free Financial Modeling Prep key at <span style="color:var(--gold)">financialmodelingprep.com/developer/docs</span> — no card required. The key is stored only in this browser.</p>
+    <p class="hint">Informational panel only — not included in the total net worth calculation. Fill in the "Ticker" field of an asset (in the "Investment groups" section above) to track it here. Accepts stock/ETF tickers (e.g. IWDA.L, CSPX.L, HOT.DE) and crypto codes (BTC, ETH, ADA, SOL, DOT, DOGE, XRP, LTC, BNB, MATIC, AVAX). Crypto quotes come from CoinGecko (no key needed). Stock/ETF quotes come from a free Yahoo Finance proxy — requires Cloud sync to be set up (Settings tab), since the proxy runs on your own Supabase project.</p>
 
     <div class="actions" style="margin:10px 0;">
       <button class="btn primary" id="btnRefreshQuotes">Update quotes</button>
@@ -456,7 +450,6 @@ function defaultState(){
     version: 3,
     rateUsd: 3.64, rateBrl: 0.719, rateEur: 3.95, rateChf: 4.05, rateGbp: 4.6,
     _rateBrlMigrated: true,
-    apiKeyFmp: '',
     orcamento: {
       salario: { currency:'QAR', value:0 },
       gastoBase: { currency:'QAR', value:0 }
@@ -1350,7 +1343,6 @@ function renderAllFromState(){
   document.getElementById('rateChf').value = state.rateChf;
   document.getElementById('rateGbp').value = state.rateGbp;
   document.getElementById('horizon').value = state.horizonAnos;
-  document.getElementById('apiKeyFmp').value = state.apiKeyFmp;
   renderOrcamento();
   updateComputed();
   renderQuotesPanel();
@@ -1611,8 +1603,8 @@ function migrateState(){
     if(typeof g.aporteRealizadoDraft !== 'number') g.aporteRealizadoDraft = 0;
     if(Array.isArray(g.holdings)) g.holdings.forEach(h=>{ if(typeof h.bucket !== 'string') h.bucket = ''; });
   });
-  if(typeof state.apiKeyFmp !== 'string') state.apiKeyFmp = '';
   delete state.apiKeyAlphaVantage; // old Alpha Vantage key doesn't work with the new provider, so it's dropped instead of migrated
+  delete state.apiKeyFmp; // Financial Modeling Prep fallback removed — Yahoo Finance proxy (via Cloud sync) covers everything now
   if(typeof state.rateEur !== 'number') state.rateEur = 3.95;
   if(typeof state.rateChf !== 'number') state.rateChf = 4.05;
   if(typeof state.rateGbp !== 'number') state.rateGbp = 4.6;
@@ -1978,7 +1970,6 @@ function logMonthlyPoint(arr, point){
   return arr;
 }
 async function fetchQuotes(){
-  const key = (state.apiKeyFmp||'').trim();
   const tracked = getTrackedHoldings();
   if(tracked.length===0){ setQuotesStatus('No asset has a ticker filled in yet.'); return; }
 
@@ -1986,8 +1977,8 @@ async function fetchQuotes(){
   const cryptoTickers = uniqueTickers.filter(isCryptoTicker);
   const stockTickers = uniqueTickers.filter(t=>!isCryptoTicker(t));
 
-  const hasStockQuoteSource = (SUPABASE_URL && SUPABASE_ANON_KEY) || key;
-  if(cryptoTickers.length===0 && stockTickers.length>0 && !hasStockQuoteSource){ setQuotesStatus('Set up cloud sync (for free quotes) or paste your Financial Modeling Prep key above before updating.'); return; }
+  const hasStockQuoteSource = SUPABASE_URL && SUPABASE_ANON_KEY;
+  if(cryptoTickers.length===0 && stockTickers.length>0 && !hasStockQuoteSource){ setQuotesStatus('Set up cloud sync (Settings tab) to fetch stock/ETF quotes.'); return; }
 
   setQuotesStatus('Updating…');
   const today = todayStr();
@@ -2017,53 +2008,26 @@ async function fetchQuotes(){
     }
   }
 
-  // stocks/ETFs: tries the Yahoo Finance proxy first (free, no key, covers exchanges outside the US —
-  // only available if cloud sync is set up, since the proxy is a Supabase Edge Function on your own
-  // project). Falls back to Financial Modeling Prep (needs a key, US-focused on the free plan) if the
-  // proxy isn't configured or a specific ticker fails there.
+  // stocks/ETFs: Yahoo Finance proxy (free, no key, covers exchanges worldwide) — only
+  // available once cloud sync is set up, since the proxy is a Supabase Edge Function on
+  // your own project.
   for(let i=0; i<stockTickers.length; i++){
     const ticker = stockTickers[i];
-    let done = false;
-
-    if(SUPABASE_URL && SUPABASE_ANON_KEY){
-      try{
-        const proxyUrl = `${SUPABASE_URL}/functions/v1/yahoo-quote?symbol=${encodeURIComponent(ticker)}`;
-        const res = await fetch(proxyUrl, { headers:{ apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+SUPABASE_ANON_KEY } });
-        const json = await res.json();
-        if(res.ok && typeof json.price==='number'){
-          quotesLog.tickers[ticker] = quotesLog.tickers[ticker] || [];
-          const changePercent = typeof json.changePercent==='number' ? json.changePercent : null;
-          logDailyPoint(quotesLog.tickers[ticker], { date:today, price:json.price, changePercent });
-          ok++; done = true;
-        }
-      }catch(err){ /* proxy unreachable — fall through to Financial Modeling Prep below */ }
-    }
-
-    if(!done){
-      if(!key){
-        failed.push(ticker+' (no Financial Modeling Prep key set, and the cloud sync quote proxy is unavailable)');
+    if(!hasStockQuoteSource){ failed.push(ticker+' (set up cloud sync to fetch stock/ETF quotes)'); continue; }
+    try{
+      const proxyUrl = `${SUPABASE_URL}/functions/v1/yahoo-quote?symbol=${encodeURIComponent(ticker)}`;
+      const res = await fetch(proxyUrl, { headers:{ apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+SUPABASE_ANON_KEY } });
+      const json = await res.json();
+      if(res.ok && typeof json.price==='number'){
+        quotesLog.tickers[ticker] = quotesLog.tickers[ticker] || [];
+        const changePercent = typeof json.changePercent==='number' ? json.changePercent : null;
+        logDailyPoint(quotesLog.tickers[ticker], { date:today, price:json.price, changePercent });
+        ok++;
       } else {
-        try{
-          const url = `https://financialmodelingprep.com/stable/quote?symbol=${encodeURIComponent(ticker)}&apikey=${encodeURIComponent(key)}`;
-          const res = await fetch(url);
-          const json = await res.json();
-          const q = Array.isArray(json) ? json[0] : null;
-          const price = q ? Number(q.price) : NaN;
-          if(q && !isNaN(price)){
-            quotesLog.tickers[ticker] = quotesLog.tickers[ticker] || [];
-            const changePercent = typeof q.changesPercentage==='number' ? q.changesPercentage
-              : typeof q.changePercentage==='number' ? q.changePercentage : null;
-            logDailyPoint(quotesLog.tickers[ticker], { date:today, price, changePercent });
-            ok++;
-          } else if(!Array.isArray(json) && json && json['Error Message']){
-            failed.push(ticker+' (API error — '+json['Error Message']+')');
-          } else {
-            failed.push(ticker+' (ticker not found)');
-          }
-        }catch(err){
-          failed.push(ticker+' (connection error)');
-        }
+        failed.push(ticker+' ('+(json.error||'ticker not found')+')');
       }
+    }catch(err){
+      failed.push(ticker+' (connection error)');
     }
     if(i < stockTickers.length-1) await new Promise(r=>setTimeout(r, 300));
   }
@@ -2289,10 +2253,6 @@ function bindAll(){
     if(v===''){ delete state.bucketTargets[bucket]; } else { state.bucketTargets[bucket] = Math.max(0, Math.min(100, parseFloat(v)||0)); }
     renderBucketChart(); saveAll();
   });
-
-  const apiKeyEl = document.getElementById('apiKeyFmp');
-  apiKeyEl.value = state.apiKeyFmp;
-  apiKeyEl.addEventListener('input', ()=>{ state.apiKeyFmp = apiKeyEl.value; saveAll(); });
 
   document.getElementById('btnRefreshQuotes').addEventListener('click', ()=>{ fetchQuotes(); });
   document.getElementById('btnRefreshNews').addEventListener('click', ()=>{ fetchNewsAlerts(); });
