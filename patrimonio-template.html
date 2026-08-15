@@ -304,6 +304,16 @@
     </div>
   </section>
 
+  <section class="block tab-panel js-hidden" id="newsSection" data-tab="mercado">
+    <div class="block-head"><span class="block-title">News & alerts</span></div>
+    <p class="hint">High-impact news for your tracked tickers, classified by a separate local monitor (Python + Claude) and published here via Supabase. Sign in via Cloud sync (Settings tab) to see your alerts — this section stays hidden if cloud sync isn't set up.</p>
+    <div class="actions print-hide" style="margin:10px 0;">
+      <button class="btn" id="btnRefreshNews">Refresh</button>
+      <span class="status" id="newsStatus"></span>
+    </div>
+    <div id="newsAlertsList"></div>
+  </section>
+
   <section class="block tab-panel" data-tab="overview">
     <div class="charts">
       <div class="chart-card">
@@ -1734,17 +1744,61 @@ function initSupabaseSync(){
   if(!SUPABASE_URL || !SUPABASE_ANON_KEY) return; // fully offline mode — sync stays disabled and hidden
   const syncSection = document.getElementById('syncSection');
   if(syncSection) syncSection.classList.remove('js-hidden');
+  const newsSection = document.getElementById('newsSection');
+  if(newsSection) newsSection.classList.remove('js-hidden');
   supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   supabaseClient.auth.onAuthStateChange((_event, session)=>{
     syncUser = session ? session.user : null;
     updateSyncAuthUI();
-    if(syncUser) pullFromCloud();
+    if(syncUser){ pullFromCloud(); fetchNewsAlerts(); } else { renderNewsAlerts(null); }
   });
   supabaseClient.auth.getSession().then(({data})=>{
     syncUser = data.session ? data.session.user : null;
     updateSyncAuthUI();
-    if(syncUser) pullFromCloud();
+    if(syncUser){ pullFromCloud(); fetchNewsAlerts(); } else { renderNewsAlerts(null); }
   });
+}
+
+function setNewsStatus(msg){
+  const el = document.getElementById('newsStatus'); if(el) el.textContent = msg;
+}
+
+async function fetchNewsAlerts(){
+  if(!syncEnabled() || !syncUser) { renderNewsAlerts(null); return; }
+  setNewsStatus('Loading…');
+  const { data, error } = await supabaseClient
+    .from('news_alerts')
+    .select('*')
+    .order('fetched_at', { ascending:false })
+    .limit(30);
+  if(error){ setNewsStatus('Could not load news alerts.'); return; }
+  renderNewsAlerts(data || []);
+  setNewsStatus('');
+}
+
+function renderNewsAlerts(items){
+  const container = document.getElementById('newsAlertsList');
+  if(!container) return;
+  if(items===null){
+    container.innerHTML = '<p class="hint">Sign in via Cloud sync (Settings tab) to see your news alerts.</p>';
+    return;
+  }
+  if(items.length===0){
+    container.innerHTML = '<p class="hint">No high-impact alerts yet — the separate monitor publishes here once it classifies something as high-impact.</p>';
+    return;
+  }
+  container.innerHTML = items.map(n=>{
+    const date = n.fetched_at ? new Date(n.fetched_at).toLocaleDateString('en-US', { dateStyle:'medium' }) : '';
+    const sentimentClass = n.sentiment==='positivo' ? 'q-up' : n.sentiment==='negativo' ? 'q-down' : '';
+    const href = typeof n.link==='string' && /^https?:\/\//i.test(n.link) ? n.link : '#';
+    return `<div class="row">
+      <div class="row-label">
+        <div class="name"><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="color:inherit;">${esc(n.title)}</a></div>
+        <div class="cat">${esc(n.ticker)} · ${esc(n.impact_level||'')} (${n.impact_score ?? '—'}) · ${date}${n.reasoning ? ' · '+esc(n.reasoning) : ''}</div>
+      </div>
+      <div class="row-input ${sentimentClass}">${esc(n.sentiment||'')}</div>
+    </div>`;
+  }).join('');
 }
 
 // debounced — every local save schedules a push, but the actual network call only fires a few
@@ -2215,6 +2269,7 @@ function bindAll(){
   apiKeyEl.addEventListener('input', ()=>{ state.apiKeyFmp = apiKeyEl.value; saveAll(); });
 
   document.getElementById('btnRefreshQuotes').addEventListener('click', ()=>{ fetchQuotes(); });
+  document.getElementById('btnRefreshNews').addEventListener('click', ()=>{ fetchNewsAlerts(); });
   document.getElementById('btnRefreshRates').addEventListener('click', ()=>{ fetchExchangeRates(); });
   document.getElementById('btnExportPdf').addEventListener('click', ()=>{ window.print(); });
   document.getElementById('quoteChartSelect').addEventListener('change', (e)=>{ renderQuoteChart(e.target.value); });
@@ -2289,6 +2344,7 @@ function bindTabs(){
   updateComputed();
   renderQuotesPanel();
   renderAportesChart();
+  renderNewsAlerts(null);
   initSupabaseSync();
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('./sw.js').catch(()=>{ /* unsupported context (e.g. file://) — app still works fully offline */ });
