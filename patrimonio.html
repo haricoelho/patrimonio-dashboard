@@ -306,9 +306,10 @@
 
   <section class="block tab-panel js-hidden" id="newsSection" data-tab="mercado">
     <div class="block-head"><span class="block-title">News & alerts</span></div>
-    <p class="hint">High-impact news for your tracked tickers, classified by a separate local monitor (Python + Claude) and published here via Supabase. Sign in via Cloud sync (Settings tab) to see your alerts — this section stays hidden if cloud sync isn't set up.</p>
+    <p class="hint">High-impact news for your tracked tickers, classified by Claude. Sign in via Cloud sync (Settings tab) to see your alerts — this section stays hidden if cloud sync isn't set up. "Fetch news now" runs entirely on Supabase (no need to have your computer on or run anything locally).</p>
     <div class="actions print-hide" style="margin:10px 0;">
-      <button class="btn" id="btnRefreshNews">Refresh</button>
+      <button class="btn primary" id="btnRunNewsPipeline">Fetch news now</button>
+      <button class="btn" id="btnRefreshNews">Refresh list</button>
       <span class="status" id="newsStatus"></span>
     </div>
     <div id="newsAlertsList"></div>
@@ -1788,6 +1789,25 @@ function setNewsStatus(msg){
   const el = document.getElementById('newsStatus'); if(el) el.textContent = msg;
 }
 
+async function runNewsPipeline(){
+  if(!syncEnabled() || !syncUser){ setNewsStatus('Sign in via Cloud sync (Settings tab) first.'); return; }
+  setNewsStatus('Fetching and classifying news… this can take up to a minute.');
+  try{
+    const { data:{ session } } = await supabaseClient.auth.getSession();
+    if(!session){ setNewsStatus('Session expired — sign in again via Cloud sync.'); return; }
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/news-pipeline`, {
+      method:'POST',
+      headers:{ apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+session.access_token }
+    });
+    const json = await res.json();
+    if(!res.ok){ setNewsStatus('Error: '+(json.error||'could not run the news pipeline.')); return; }
+    setNewsStatus(`Done — ${json.classified} new article(s) classified, ${json.alerts} high-impact alert(s).`);
+    fetchNewsAlerts();
+  }catch(err){
+    setNewsStatus('Could not reach the news pipeline — check your connection and try again.');
+  }
+}
+
 async function fetchNewsAlerts(){
   if(!syncEnabled() || !syncUser) { renderNewsAlerts(null); return; }
   setNewsStatus('Loading…');
@@ -2295,6 +2315,7 @@ function bindAll(){
 
   document.getElementById('btnRefreshQuotes').addEventListener('click', ()=>{ fetchQuotes(); });
   document.getElementById('btnRefreshNews').addEventListener('click', ()=>{ fetchNewsAlerts(); });
+  document.getElementById('btnRunNewsPipeline').addEventListener('click', ()=>{ runNewsPipeline(); });
   document.getElementById('btnRefreshRates').addEventListener('click', ()=>{ fetchExchangeRates(); });
   document.getElementById('btnExportPdf').addEventListener('click', ()=>{ window.print(); });
   document.getElementById('quoteChartSelect').addEventListener('change', (e)=>{ renderQuoteChart(e.target.value); });
