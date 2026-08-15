@@ -122,6 +122,14 @@
   .horizon-row input[type=range]{flex:1;}
   .horizon-row .val{font-family:'IBM Plex Mono',monospace;color:var(--text);min-width:60px;text-align:right;}
 
+  .tab-nav{display:flex;gap:4px;margin:24px 0 4px;border-bottom:1px solid var(--hairline);overflow-x:auto;}
+  .tab-btn{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);background:transparent;border:none;border-bottom:2px solid transparent;padding:10px 14px;cursor:pointer;white-space:nowrap;}
+  .tab-btn:hover{color:var(--text);}
+  .tab-btn.active{color:var(--gold);border-bottom-color:var(--gold);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+  .js-hidden{display:none !important;}
+
   .actions{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
   button.btn{font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:7px;border:1px solid var(--hairline);cursor:pointer;background:transparent;color:var(--text);}
   button.primary{background:var(--gold);border-color:var(--gold);color:#1a1408;}
@@ -158,6 +166,8 @@
     }
     .charts{grid-template-columns:1fr;}
     .block, .card, .fin-card, .chart-card{break-inside:avoid; page-break-inside:avoid;}
+    .tab-nav{display:none !important;}
+    .tab-panel{display:block !important;}
   }
 </style>
 </head>
@@ -187,7 +197,15 @@
     <span class="status" id="ratesStatus"></span>
   </div>
 
-  <section class="block print-hide" id="syncSection" style="display:none;">
+  <nav class="tab-nav print-hide">
+    <button class="tab-btn" data-tab="overview">Overview</button>
+    <button class="tab-btn" data-tab="ativos">Assets</button>
+    <button class="tab-btn" data-tab="orcamento">Budget</button>
+    <button class="tab-btn" data-tab="mercado">Market</button>
+    <button class="tab-btn" data-tab="config">Settings</button>
+  </nav>
+
+  <section class="block tab-panel js-hidden print-hide" id="syncSection" data-tab="config">
     <div class="block-head"><span class="block-title">Cloud sync</span></div>
     <p class="hint">Sign in to sync this dashboard across your devices via a password-free email code. Leave this section alone to keep everything 100% local and offline — nothing here is required.</p>
     <div id="syncLoggedOut">
@@ -217,13 +235,13 @@
     <span class="status" id="syncStatus"></span>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="ativos">
     <div class="block-head"><span class="block-title">Cash</span><span class="block-subtotal" id="sub-caixa"></span></div>
     <div id="caixa-list"></div>
     <button class="add-card" id="btnAddCaixa">+ add cash account</button>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="ativos">
     <div class="block-head"><span class="block-title">Investment groups</span></div>
     <p class="hint">Each group represents an institution/strategy (e.g. a broker). Add as many as you need. Tag each asset with a "Bucket" (e.g. Growth, Liquidity) to see totals by strategy regardless of which institution holds them.</p>
     <datalist id="bucketOptions"></datalist>
@@ -238,28 +256,28 @@
     </div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="ativos">
     <div class="block-head"><span class="block-title">Properties</span></div>
     <p class="hint">Each property can have its own financing.</p>
     <div id="imoveis-list"></div>
     <button class="add-card" id="btnAddImovel">+ add property</button>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="ativos">
     <div class="block-head"><span class="block-title">Personal assets</span><span class="block-subtotal" id="sub-bens"></span></div>
     <p class="hint">Valuable items that aren't investments or properties (motorcycle, car, etc). Static value — update manually whenever you know the market value.</p>
     <div id="bens-list"></div>
     <button class="add-card" id="btnAddBem">+ add asset</button>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="ativos">
     <div class="block-head"><span class="block-title">Debts</span><span class="block-subtotal" id="sub-debts"></span></div>
     <p class="hint">Any debt that isn't a property financing (credit cards, personal loans, car loans, etc). Static balance — update it manually as you pay it down. Subtracted from your total net worth.</p>
     <div id="debts-list"></div>
     <button class="add-card" id="btnAddDebt">+ add debt</button>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="mercado">
     <div class="block-head"><span class="block-title">Market quotes (real-time)</span></div>
     <p class="hint">Informational panel only — not included in the total net worth calculation. Fill in the "Ticker" field of an asset (in the "Investment groups" section above) to track it here. Accepts stock/ETF tickers (e.g. IWDA.AS, CSPX.L, HOT.DEX) and crypto codes (BTC, ETH, ADA, SOL, DOT, DOGE, XRP, LTC, BNB, MATIC, AVAX). Crypto quotes come from CoinGecko (no key needed). Stock/ETF quotes come from a free Yahoo Finance proxy if you've set up Cloud sync (covers exchanges worldwide), otherwise from Financial Modeling Prep (free key required, US-focused on the free plan).</p>
 
@@ -286,7 +304,7 @@
     </div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="overview">
     <div class="charts">
       <div class="chart-card">
         <h3>Current allocation</h3>
@@ -308,18 +326,26 @@
     </div>
     <div class="actions">
       <button class="btn primary" id="btnSave">Save today's snapshot</button>
-      <button class="btn" id="btnVersionHistory">Version history</button>
       <button class="btn" id="btnLogAportes">Log this month's contributions</button>
+      <span class="status status-global" id="status"></span>
+    </div>
+  </section>
+
+  <section class="block tab-panel" data-tab="config">
+    <div class="block-head"><span class="block-title">Data & history</span></div>
+    <p class="hint">Version history browses your saved snapshots. Export/import move your data between devices without cloud sync. Clear history removes saved snapshots (not your current data).</p>
+    <div class="actions" style="margin-top:0;">
+      <button class="btn" id="btnVersionHistory">Version history</button>
       <button class="btn" id="btnExportPdf">Export PDF</button>
       <button class="btn" id="btnReset">Clear history</button>
       <button class="btn" id="btnExport">Export backup</button>
       <button class="btn" id="btnImport">Import backup</button>
       <input type="file" id="fileImport" accept="application/json" style="display:none">
-      <span class="status" id="status"></span>
+      <span class="status status-global" id="statusConfig"></span>
     </div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="orcamento">
     <div class="block-head"><span class="block-title">Monthly budget</span></div>
     <p class="hint">Enter your net monthly salary. Base expenses now come from the "Expense groups" section below (broken down by category) instead of a single number. Each property's minimum installment (net of any rent it generates) is automatically factored in too. This lets you check whether the monthly contributions configured in the investment groups fit your actual budget — and once a salary is set, the monthly surplus or deficit also feeds into the Future projection as accumulating (or draining) cash.</p>
 
@@ -342,7 +368,7 @@
     <div id="orc-warning" class="aporte-warning" style="display:none;color:var(--neg);font-size:12px;margin-top:12px;"></div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="orcamento">
     <div class="block-head"><span class="block-title">Expense groups</span><span class="block-subtotal" id="sub-expenses"></span></div>
     <p class="hint">Same structure as Investment groups: each category (e.g. "Fixed", "Variable", "Health") can have multiple expense line items inside it. The total replaces the old single "Base monthly expenses" number everywhere — Monthly budget, FIRE number, and Future projection.</p>
     <div id="expenses-list"></div>
@@ -354,7 +380,7 @@
     </div>
   </section>
 
-  <section class="block" id="fireSection" style="display:none;">
+  <section class="block tab-panel js-hidden" id="fireSection" data-tab="overview">
     <div class="block-head"><span class="block-title">Retirement (FIRE number)</span></div>
     <p class="hint">Uses the 4% rule: 25× your annual base expenses. Counts cash, investment groups, and property equity — not personal assets, which aren't income-producing. Only shown once base expenses are set.</p>
     <div class="fin-summary">
@@ -365,7 +391,7 @@
     </div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="overview">
     <div class="block-head"><span class="block-title">Future projection</span></div>
     <div class="horizon-row">Horizon: <input type="range" id="horizon" min="1" max="25" step="1"> <span class="val" id="horizonVal"></span></div>
     <div class="chart-card">
@@ -374,7 +400,7 @@
     </div>
   </section>
 
-  <section class="block">
+  <section class="block tab-panel" data-tab="overview">
     <div class="block-head"><span class="block-title">Goals</span></div>
     <p class="hint">Set a target amount and date (e.g. a house down payment, an emergency fund). Progress compares against your total net worth; "on track" compares your current growth trajectory (Future projection above) against the target date.</p>
     <div id="goals-list"></div>
@@ -1149,8 +1175,8 @@ function updateComputed(){
 function updateFireSection(){
   const gastoBaseQAR = expensesTotalQAR();
   const section = document.getElementById('fireSection');
-  if(gastoBaseQAR<=0){ section.style.display = 'none'; return; }
-  section.style.display = 'block';
+  if(gastoBaseQAR<=0){ section.classList.add('js-hidden'); return; }
+  section.classList.remove('js-hidden');
 
   const fireNumber = gastoBaseQAR*12*25;
   const groupsTotal = state.groups.reduce((s,g)=>s+bucketTotalQAR(g.holdings),0);
@@ -1707,7 +1733,7 @@ function updateSyncAuthUI(){
 function initSupabaseSync(){
   if(!SUPABASE_URL || !SUPABASE_ANON_KEY) return; // fully offline mode — sync stays disabled and hidden
   const syncSection = document.getElementById('syncSection');
-  if(syncSection) syncSection.style.display = 'block';
+  if(syncSection) syncSection.classList.remove('js-hidden');
   supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   supabaseClient.auth.onAuthStateChange((_event, session)=>{
     syncUser = session ? session.user : null;
@@ -1758,8 +1784,10 @@ async function pullFromCloud(){
   setSyncStatus('Loaded cloud data from '+fmtTimestamp(data.updated_at));
 }
 function setStatus(msg){
-  const el = document.getElementById('status'); el.textContent = msg;
-  setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 3000);
+  document.querySelectorAll('.status-global').forEach(el=>{
+    el.textContent = msg;
+    setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; }, 3000);
+  });
 }
 function setQuotesStatus(msg){
   const el = document.getElementById('quotesStatus'); if(!el) return;
@@ -2227,6 +2255,22 @@ function bindAll(){
   });
 }
 
+const TAB_KEY = 'networth_active_tab';
+function switchTab(tab){
+  document.querySelectorAll('.tab-panel').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
+  document.querySelectorAll('.tab-btn').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
+  try{ localStorage.setItem(TAB_KEY, tab); }catch(e){ /* private browsing — just don't persist */ }
+}
+function bindTabs(){
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>switchTab(btn.dataset.tab));
+  });
+  let initialTab = 'overview';
+  try{ initialTab = localStorage.getItem(TAB_KEY) || 'overview'; }catch(e){ /* private browsing */ }
+  if(!document.querySelector(`.tab-btn[data-tab="${initialTab}"]`)) initialTab = 'overview';
+  switchTab(initialTab);
+}
+
 (function init(){
   loadState();
   loadHistory();
@@ -2241,6 +2285,7 @@ function bindAll(){
   renderExpenseGroups();
   renderOrcamento();
   bindAll();
+  bindTabs();
   updateComputed();
   renderQuotesPanel();
   renderAportesChart();
