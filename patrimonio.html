@@ -306,7 +306,7 @@
 
   <section class="block tab-panel js-hidden" id="newsSection" data-tab="mercado">
     <div class="block-head"><span class="block-title">News & alerts</span></div>
-    <p class="hint">High-impact news for your tracked tickers, classified by Claude. Sign in via Cloud sync (Settings tab) to see your alerts — this section stays hidden if cloud sync isn't set up. "Fetch news now" runs entirely on Supabase (no need to have your computer on or run anything locally).</p>
+    <p class="hint">High-impact news for your tracked tickers, classified by Claude. Tracks the same tickers as the Market quotes above (fill in the "Ticker" field of an asset in Investment groups) — no separate setup needed. Sign in via Cloud sync (Settings tab) to see your alerts — this section stays hidden if cloud sync isn't set up. "Fetch news now" runs entirely on Supabase (no need to have your computer on or run anything locally).</p>
     <div class="actions print-hide" style="margin:10px 0;">
       <button class="btn primary" id="btnRunNewsPipeline">Fetch news now</button>
       <button class="btn" id="btnRefreshNews">Refresh list</button>
@@ -1791,13 +1791,19 @@ function setNewsStatus(msg){
 
 async function runNewsPipeline(){
   if(!syncEnabled() || !syncUser){ setNewsStatus('Sign in via Cloud sync (Settings tab) first.'); return; }
+  const tracked = getTrackedHoldings();
+  const tickerMap = new Map();
+  tracked.forEach(t=>{ if(!tickerMap.has(t.ticker)) tickerMap.set(t.ticker, t.name); });
+  const tickers = [...tickerMap.entries()].map(([ticker, company])=>({ ticker, company }));
+  if(tickers.length===0){ setNewsStatus('No asset has a ticker filled in yet — add one in Investment groups first.'); return; }
   setNewsStatus('Fetching and classifying news… this can take up to a minute.');
   try{
     const { data:{ session } } = await supabaseClient.auth.getSession();
     if(!session){ setNewsStatus('Session expired — sign in again via Cloud sync.'); return; }
     const res = await fetch(`${SUPABASE_URL}/functions/v1/news-pipeline`, {
       method:'POST',
-      headers:{ apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+session.access_token }
+      headers:{ apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+session.access_token, 'Content-Type':'application/json' },
+      body: JSON.stringify({ tickers })
     });
     const json = await res.json();
     if(!res.ok){ setNewsStatus('Error: '+(json.error||'could not run the news pipeline.')); return; }

@@ -10,9 +10,11 @@
 //   SUPABASE_SERVICE_ROLE_KEY  — used internally to write past RLS; never sent to the browser
 // SUPABASE_URL is already auto-provided to every Edge Function, no need to set it.
 //
-// Ticker list is hardcoded below (mirrors config.py's DEFAULT_TICKERS in the
-// stock_news_monitor project) — if tickers are added/removed there, this list
-// needs updating too so both stay in sync.
+// Ticker list is NOT hardcoded — the dashboard sends it in the request body,
+// built from whichever assets already have a "Ticker" filled in (the same field
+// used for real-time quotes). This means adding a ticker to an asset in
+// Investment groups automatically makes it get monitored for news too, with no
+// separate list to keep in sync.
 //
 // No RSS/XML parsing library is used on purpose (avoids relying on an npm import
 // resolving correctly on deploy) — Google News RSS is simple/stable enough that a
@@ -23,18 +25,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TICKERS: Record<string, { company: string; query: string }> = {
-  IWDA: { company: "iShares Core MSCI World UCITS ETF", query: "iShares Core MSCI World UCITS ETF OR IWDA" },
-  CSPX: { company: "iShares Core S&P 500 UCITS ETF", query: "iShares Core S&P 500 UCITS ETF OR CSPX" },
-  XDEW: { company: "Xtrackers S&P 500 Equal Weight UCITS ETF", query: "Xtrackers S&P 500 Equal Weight UCITS ETF OR XDEW" },
-  IDTM: { company: "iShares USD Treasury Bond 7-10yr UCITS ETF", query: "iShares Treasury Bond 7-10yr UCITS ETF OR IDTM" },
-  IGLN: { company: "iShares Physical Gold ETC", query: "iShares Physical Gold ETC OR IGLN" },
-  IB01: { company: "iShares USD Treasury Bond 0-1yr UCITS ETF", query: "iShares Treasury Bond 0-1yr UCITS ETF OR IB01" },
-  XFFE: { company: "Xtrackers USD Overnight Rate Swap UCITS ETF", query: "Xtrackers USD Overnight Rate Swap UCITS ETF OR XFFE" },
-  UUUU: { company: "Energy Fuels Inc", query: "Energy Fuels Inc OR UUUU" },
-  BTC: { company: "Bitcoin", query: "Bitcoin OR BTC" },
-};
-
+const MAX_TICKERS_PER_RUN = 40; // sanity cap in case the request body is ever malformed/tampered with
 const MAX_ENTRIES_PER_FEED = 15;
 const IMPACT_ALERT_THRESHOLD = 70;
 const ANTHROPIC_MODEL = "claude-haiku-4-5-20251001";
@@ -171,6 +162,25 @@ Deno.serve(async (req: Request) => {
   }
   const user = await userRes.json();
   const userId = user.id as string;
+
+  let body: { tickers?: { ticker?: string; company?: string }[] } = {};
+  try { body = await req.json(); } catch (_err) { /* no body sent */ }
+  const tickerMap = new Map<string, string>();
+  for (const t of body.tickers || []) {
+    const ticker = String(t?.ticker || "").trim().toUpperCase();
+    if (!ticker || tickerMap.has(ticker)) continue;
+    tickerMap.set(ticker, String(t?.company || ticker).trim() || ticker);
+    if (tickerMap.size >= MAX_TICKERS_PER_RUN) break;
+  }
+  if (tickerMap.size === 0) {
+    return new Response(JSON.stringify({ error: "No tickers to track — add a Ticker to an asset in Investment groups first." }), {
+      status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    });
+  }
+  const TICKERS: Record<string, { company: string; query: string }> = {};
+  for (const [ticker, company] of tickerMap) {
+    TICKERS[ticker] = { company, query: `${company} OR ${ticker}` };
+  }
 
   const stats = { fetched: 0, new: 0, classified: 0, alerts: 0, errors: 0 };
 
