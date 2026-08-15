@@ -310,6 +310,10 @@
   </section>
 
   <section class="block tab-panel" data-tab="overview">
+    <div class="block-head"><span class="block-title">Totals by currency</span></div>
+    <p class="hint">How much you hold natively in each currency, before any conversion to QAR. Properties are always in QAR (no currency field). Debts are subtracted from their own currency's total.</p>
+    <div class="fin-summary" id="currencyBreakdown" style="margin-bottom:24px;"></div>
+
     <div class="charts">
       <div class="chart-card">
         <h3>Current allocation</h3>
@@ -1097,6 +1101,34 @@ function computeBreakdown(){
   return { total, caixa, bens, debts, groupTotals, imovelTotals };
 }
 
+function computeCurrencyBreakdown(){
+  const totals = {};
+  CURRENCIES.forEach(c=>totals[c]=0);
+  function addBucket(arr, sign){
+    arr.forEach(item=>{
+      const cur = CURRENCIES.includes(item.currency) ? item.currency : 'QAR';
+      totals[cur] += sign*(Number(item.value)||0);
+    });
+  }
+  addBucket(state.caixa, 1);
+  state.groups.forEach(g=>addBucket(g.holdings, 1));
+  addBucket(state.bens, 1);
+  addBucket(state.debts, -1);
+  state.imoveis.forEach(im=>{ totals.QAR += imovelEquity(im); }); // properties have no currency field — always QAR
+  return totals;
+}
+
+function renderCurrencyBreakdown(){
+  const el = document.getElementById('currencyBreakdown');
+  if(!el) return;
+  const totals = computeCurrencyBreakdown();
+  const rows = CURRENCIES.filter(c=>Math.abs(totals[c])>=0.5).map(c=>{
+    const sign = totals[c]<0 ? '-' : '';
+    return `<div class="fin-card"><div class="k">${c}</div><div class="v">${sign}${Math.round(Math.abs(totals[c])).toLocaleString('en-US')}</div></div>`;
+  }).join('');
+  el.innerHTML = rows || '<div class="fin-card"><div class="k">No assets yet</div><div class="v">—</div></div>';
+}
+
 function updateComputed(){
   document.getElementById('sub-caixa').textContent = fmtQAR(caixaTotalQAR());
   document.getElementById('sub-bens').textContent = fmtQAR(bensTotalQAR());
@@ -1105,6 +1137,7 @@ function updateComputed(){
   renderBucketOptionsDatalist();
   renderBucketChart();
   renderExpensesChart();
+  renderCurrencyBreakdown();
 
   document.querySelectorAll('#groups-list .card').forEach(card=>{
     const g = state.groups.find(x=>x.id===card.dataset.id); if(!g) return;
